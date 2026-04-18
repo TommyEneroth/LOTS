@@ -13,12 +13,21 @@ import androidx.navigation.ui.AppBarConfiguration
 import androidx.navigation.ui.setupActionBarWithNavController
 import androidx.navigation.ui.setupWithNavController
 import com.cellomusic.app.databinding.ActivityMainBinding
+import com.google.android.material.navigation.NavigationBarView
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var navController: NavController
     private lateinit var appBarConfiguration: AppBarConfiguration
+    /**
+     * Common abstract type for both [com.google.android.material.bottomnavigation.BottomNavigationView]
+     * (phone layout) and [com.google.android.material.navigationrail.NavigationRailView]
+     * (sw600dp+ layout).  We look it up by id rather than via view
+     * binding because the two variants declare different concrete types
+     * under the same @+id/nav_bar — binding would degrade to `View`.
+     */
+    private lateinit var navBar: NavigationBarView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,7 +53,11 @@ class MainActivity : AppCompatActivity() {
         )
         setupActionBarWithNavController(navController, appBarConfiguration)
 
-        binding.bottomNavigation.setupWithNavController(navController)
+        // Phone layout: BottomNavigationView.  sw600dp+ layout:
+        // NavigationRailView.  Both share the @+id/nav_bar id and the
+        // NavigationBarView abstract type, so wiring is identical.
+        navBar = findViewById(R.id.nav_bar)
+        navBar.setupWithNavController(navController)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
@@ -57,14 +70,16 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Chrome visibility per destination.
-        //  · Splash  — no toolbar, no bottom nav (full-bleed intro).
-        //  · ScoreViewer — keep the bottom nav so the practice toolbelt
+        // Chrome visibility per destination.  Applies to whichever
+        // navBar variant is in use (BottomNavigationView on phones,
+        // NavigationRailView on sw600dp+).
+        //  · Splash  — no toolbar, no nav bar (full-bleed intro).
+        //  · ScoreViewer — keep the nav bar so the practice toolbelt
         //    (Tuner/Metro/Drone/Library) stays one tap away while reading
         //    a score.  No nav-menu item matches so no tab is highlighted,
         //    which is fine — the toolbar's ← arrow makes it obvious this
         //    is a secondary screen.
-        //  · Everything else that IS a bottom-nav destination shows both.
+        //  · Everything else that IS a nav-bar destination shows both.
         //  · Any other destination (ScaleTrainer, PlanList, PlanRunner,
         //    BowCoach, dB Meter, Settings, Import, Journal) shows only the
         //    toolbar and relies on the Up arrow to go back.
@@ -73,7 +88,7 @@ class MainActivity : AppCompatActivity() {
             binding.appBar.visibility =
                 if (isSplash) android.view.View.GONE else android.view.View.VISIBLE
 
-            val showBottomNav = when (destination.id) {
+            val showNavBar = when (destination.id) {
                 R.id.hubFragment,
                 R.id.libraryFragment,
                 R.id.tunerFragment,
@@ -82,8 +97,8 @@ class MainActivity : AppCompatActivity() {
                 R.id.scoreViewerFragment -> true
                 else -> false
             }
-            binding.bottomNavigation.visibility =
-                if (showBottomNav) android.view.View.VISIBLE else android.view.View.GONE
+            navBar.visibility =
+                if (showNavBar) android.view.View.VISIBLE else android.view.View.GONE
 
             // Force portrait on splash, allow all orientations elsewhere.
             requestedOrientation =

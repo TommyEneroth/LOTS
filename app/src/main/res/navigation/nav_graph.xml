@@ -20,7 +20,14 @@
     </fragment>
 
     <!-- Central menu: every feature hangs off here so no other screen
-         needs to advertise sibling tools. -->
+         needs to advertise sibling tools.
+
+         Every action below uses popUpTo=hubFragment (non-inclusive) +
+         launchSingleTop so the back stack is always canonicalised to
+         [Hub, Tool].  Without these, a student who wanders deep
+         (Hub → Library → ScoreViewer → Menu tab → Library tile → …) can
+         accumulate a Hub-flavoured loop; with them, the back button
+         always lands on Hub. -->
     <fragment
         android:id="@+id/hubFragment"
         android:name="com.cellomusic.app.ui.hub.HubFragment"
@@ -29,34 +36,54 @@
 
         <action
             android:id="@+id/action_hub_to_library"
-            app:destination="@id/libraryFragment" />
+            app:destination="@id/libraryFragment"
+            app:popUpTo="@id/hubFragment"
+            app:launchSingleTop="true" />
         <action
             android:id="@+id/action_hub_to_scale_trainer"
-            app:destination="@id/scaleTrainerFragment" />
+            app:destination="@id/scaleTrainerFragment"
+            app:popUpTo="@id/hubFragment"
+            app:launchSingleTop="true" />
         <action
             android:id="@+id/action_hub_to_plan_list"
-            app:destination="@id/practicePlanListFragment" />
+            app:destination="@id/practicePlanListFragment"
+            app:popUpTo="@id/hubFragment"
+            app:launchSingleTop="true" />
         <action
             android:id="@+id/action_hub_to_metronome"
-            app:destination="@id/metronomeFragment" />
+            app:destination="@id/metronomeFragment"
+            app:popUpTo="@id/hubFragment"
+            app:launchSingleTop="true" />
         <action
             android:id="@+id/action_hub_to_tuner"
-            app:destination="@id/tunerFragment" />
+            app:destination="@id/tunerFragment"
+            app:popUpTo="@id/hubFragment"
+            app:launchSingleTop="true" />
         <action
             android:id="@+id/action_hub_to_drone"
-            app:destination="@id/droneFragment" />
+            app:destination="@id/droneFragment"
+            app:popUpTo="@id/hubFragment"
+            app:launchSingleTop="true" />
         <action
             android:id="@+id/action_hub_to_bow_coach"
-            app:destination="@id/bowAnalyticsFragment" />
+            app:destination="@id/bowAnalyticsFragment"
+            app:popUpTo="@id/hubFragment"
+            app:launchSingleTop="true" />
         <action
             android:id="@+id/action_hub_to_decibel"
-            app:destination="@id/decibelMeterFragment" />
+            app:destination="@id/decibelMeterFragment"
+            app:popUpTo="@id/hubFragment"
+            app:launchSingleTop="true" />
         <action
             android:id="@+id/action_hub_to_journal"
-            app:destination="@id/practiceJournalFragment" />
+            app:destination="@id/practiceJournalFragment"
+            app:popUpTo="@id/hubFragment"
+            app:launchSingleTop="true" />
         <action
             android:id="@+id/action_hub_to_settings"
-            app:destination="@id/settingsFragment" />
+            app:destination="@id/settingsFragment"
+            app:popUpTo="@id/hubFragment"
+            app:launchSingleTop="true" />
 
     </fragment>
 

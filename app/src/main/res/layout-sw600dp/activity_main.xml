@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Tablet / wide-foldable layout (sw600dp+).  Swaps the phone's
+  BottomNavigationView for a NavigationRailView on the leading edge so
+  the wide canvas is used properly and we have room for more than the
+  Material 5-item bottom-nav cap as the app grows.
+
+  Keeps the same @+id/nav_bar for the rail so MainActivity can wire
+  either layout via a shared NavigationBarView reference (the abstract
+  parent of both BottomNavigationView and NavigationRailView).
+-->
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <!-- Shared app bar, same as phone layout. -->
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/app_bar"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:backgroundTint="@color/primary_variant"
+        app:elevation="0dp"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:background="@color/antique_gold" />
+
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="?attr/actionBarSize"
+            android:background="@color/primary_variant"
+            app:titleTextColor="@color/antique_gold"
+            app:subtitleTextColor="@color/aged_ivory_dim"
+            app:navigationIconTint="@color/antique_gold"
+            app:titleTextAppearance="@style/TextAppearance.AppCompat.Title" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#22C9A84C" />
+
+    </com.google.android.material.appbar.AppBarLayout>
+
+    <!-- NavigationRailView on the left; fills height between the app bar
+         and the bottom of the screen. -->
+    <com.google.android.material.navigationrail.NavigationRailView
+        android:id="@+id/nav_bar"
+        android:layout_width="wrap_content"
+        android:layout_height="0dp"
+        android:background="@color/primary_variant"
+        app:itemIconTint="@color/bottom_nav_colors"
+        app:itemTextColor="@color/bottom_nav_colors"
+        app:labelVisibilityMode="labeled"
+        app:menu="@menu/bottom_nav_menu"
+        app:layout_constraintTop_toBottomOf="@id/app_bar"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <!-- Nav host fills the rest of the screen to the right of the rail. -->
+    <androidx.fragment.app.FragmentContainerView
+        android:id="@+id/nav_host_fragment"
+        android:name="androidx.navigation.fragment.NavHostFragment"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintTop_toBottomOf="@id/app_bar"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toEndOf="@id/nav_bar"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:defaultNavHost="true"
+        app:navGraph="@navigation/nav_graph" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>
