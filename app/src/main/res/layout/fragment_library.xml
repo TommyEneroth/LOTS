@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Library no longer hosts its own toolbar; the shared MaterialToolbar in
+     MainActivity drives title + Up + menu actions.  See LibraryFragment
+     for the MenuProvider that wires search / Settings into the shared
+     toolbar while Library is the active destination. -->
 <androidx.coordinatorlayout.widget.CoordinatorLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -6,42 +10,12 @@
     android:layout_height="match_parent"
     android:background="@color/library_bg">
 
-    <com.google.android.material.appbar.AppBarLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:backgroundTint="@color/library_bg"
-        app:elevation="0dp">
-
-        <!-- Gold accent strip -->
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="3dp"
-            android:background="@color/antique_gold" />
-
-        <androidx.appcompat.widget.Toolbar
-            android:id="@+id/toolbar"
-            android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
-            android:background="@color/library_bg"
-            app:titleTextColor="@color/antique_gold"
-            app:title="My Scores"
-            app:titleTextAppearance="@style/TextAppearance.AppCompat.Title" />
-
-        <!-- Subtle divider under toolbar -->
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="#22C9A84C" />
-
-    </com.google.android.material.appbar.AppBarLayout>
-
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recycler_scores"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:paddingVertical="6dp"
-        android:clipToPadding="false"
-        app:layout_behavior="@string/appbar_scrolling_view_behavior" />
+        android:clipToPadding="false" />
 
     <TextView
         android:id="@+id/tv_empty"

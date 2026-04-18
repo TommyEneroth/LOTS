@@ -7,6 +7,11 @@
         android:title="Menu" />
 
     <item
+        android:id="@+id/libraryFragment"
+        android:icon="@drawable/ic_library"
+        android:title="Library" />
+
+    <item
         android:id="@+id/tunerFragment"
         android:icon="@drawable/ic_tuner"
         android:title="Tuner" />
@@ -20,11 +25,5 @@
         android:id="@+id/droneFragment"
         android:icon="@android:drawable/ic_media_play"
         android:title="Drone" />
-
-    <item
-        android:id="@+id/practiceJournalFragment"
-        android:icon="@android:drawable/ic_menu_edit"
-        android:title="Journal" />
-
 
 </menu>

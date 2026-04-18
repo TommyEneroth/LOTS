@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -15,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import com.cellomusic.app.R
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
 import kotlin.math.min
 
@@ -50,6 +52,9 @@ class PracticePlanRunnerFragment : Fragment() {
 
     /** Track already-surfaced level-up/streak so we don't toast twice on config change. */
     private var suppressRepeatEvents = false
+
+    /** Back-press guard — prompts before discarding a running plan. */
+    private lateinit var backCallback: OnBackPressedCallback
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         return inflater.inflate(R.layout.fragment_practice_plan_runner, container, false)
@@ -93,7 +98,23 @@ class PracticePlanRunnerFragment : Fragment() {
         btnPrev.setOnClickListener { vm.previousBlock() }
         btnNext.setOnClickListener { vm.nextBlock() }
         btnFinish.setOnClickListener { vm.finishPlan() }
-        btnSummaryDone.setOnClickListener { findNavController().popBackStack() }
+        btnSummaryDone.setOnClickListener { leaveRunner() }
+
+        // ── Back-press guard ──
+        // Without this, hardware back silently loses a running plan's
+        // elapsed time.  We only prompt when something's at stake — if the
+        // plan's already finished (summary showing) or the user hasn't
+        // practised anything yet, back just pops.
+        backCallback = object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (vm.isFinished.value || !vm.hasAnyElapsedTime()) {
+                    leaveRunner()
+                } else {
+                    showExitConfirmDialog()
+                }
+            }
+        }
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, backCallback)
 
         // ── Observe plan / block / timer ──
         viewLifecycleOwner.lifecycleScope.launch {
@@ -236,6 +257,38 @@ class PracticePlanRunnerFragment : Fragment() {
         val m = totalSec / 60L
         val s = totalSec % 60L
         return "%02d:%02d".format(m, min(59L, s))
+    }
+
+    /**
+     * Leave the runner — always goes through this so we disable the back
+     * callback first (otherwise popBackStack would re-trigger it).
+     */
+    private fun leaveRunner() {
+        backCallback.isEnabled = false
+        findNavController().popBackStack()
+    }
+
+    /**
+     * Shown when the student tries to back out mid-plan.  Three outcomes:
+     *  · Finish & save — credit whatever time was logged
+     *  · Discard        — throw it away, no journal row, no XP
+     *  · Cancel         — stay put
+     */
+    private fun showExitConfirmDialog() {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Finish this plan?")
+            .setMessage("You've practised already. Do you want to log what you've done, or discard it?")
+            .setPositiveButton("Finish & save") { _, _ ->
+                // finishPlan() switches the UI to the summary card; the
+                // student can review the XP breakdown before tapping Done.
+                vm.finishPlan()
+            }
+            .setNegativeButton("Discard") { _, _ ->
+                vm.discard()
+                leaveRunner()
+            }
+            .setNeutralButton("Cancel", null)
+            .show()
     }
 
     override fun onPause() {

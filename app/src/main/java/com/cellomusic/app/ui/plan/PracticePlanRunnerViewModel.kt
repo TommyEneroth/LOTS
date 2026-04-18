@@ -286,6 +286,24 @@ class PracticePlanRunnerViewModel(app: Application) : AndroidViewModel(app) {
         runSegmentStartMs = null
     }
 
+    /**
+     * True if any block has meaningful accumulated time — used by the
+     * fragment's back-press guard to decide whether to warn the user
+     * before popping back to the plan list.  Uses the same 30 s threshold
+     * as [finishPlan] so a quick scroll-through won't trigger the dialog.
+     */
+    fun hasAnyElapsedTime(): Boolean {
+        // Include any in-flight segment on the active block.
+        val startedAt = runSegmentStartMs
+        val activeSegmentMs = if (_isRunning.value && startedAt != null)
+            System.currentTimeMillis() - startedAt else 0L
+        val activeBlockMs = (blockElapsedMs[_currentBlockIdx.value] ?: 0L) + activeSegmentMs
+        if (activeBlockMs >= 30_000L) return true
+        return blockElapsedMs.any { (idx, ms) ->
+            idx != _currentBlockIdx.value && ms >= 30_000L
+        }
+    }
+
     override fun onCleared() {
         engine.stop()
         super.onCleared()

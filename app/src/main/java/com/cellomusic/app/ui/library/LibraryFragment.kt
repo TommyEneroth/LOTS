@@ -8,8 +8,11 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.os.bundleOf
+import androidx.core.view.MenuHost
+import androidx.core.view.MenuProvider
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -81,7 +84,7 @@ class LibraryFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         setupRecyclerView()
         setupFab()
-        setupToolbar()
+        setupMenu()
         observeViewModel()
     }
 
@@ -96,29 +99,38 @@ class LibraryFragment : Fragment() {
         }
     }
 
-    private fun setupToolbar() {
-        binding.toolbar.inflateMenu(R.menu.library_menu)
-
-        // Wire search
-        val searchItem = binding.toolbar.menu.findItem(R.id.action_search)
-        val searchView = searchItem?.actionView as? androidx.appcompat.widget.SearchView
-        searchView?.setOnQueryTextListener(object : androidx.appcompat.widget.SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String?) = true
-            override fun onQueryTextChange(newText: String?): Boolean {
-                viewModel.search(newText ?: "")
-                return true
+    /**
+     * Install Library's Search + Settings actions into the shared
+     * activity-level toolbar.  The MenuProvider is bound to this
+     * fragment's view lifecycle so the menu disappears automatically when
+     * the user navigates away.
+     */
+    private fun setupMenu() {
+        val menuHost: MenuHost = requireActivity()
+        menuHost.addMenuProvider(object : MenuProvider {
+            override fun onCreateMenu(menu: android.view.Menu, inflater: android.view.MenuInflater) {
+                inflater.inflate(R.menu.library_menu, menu)
+                val searchItem = menu.findItem(R.id.action_search)
+                val searchView = searchItem?.actionView as? androidx.appcompat.widget.SearchView
+                searchView?.setOnQueryTextListener(object : androidx.appcompat.widget.SearchView.OnQueryTextListener {
+                    override fun onQueryTextSubmit(query: String?) = true
+                    override fun onQueryTextChange(newText: String?): Boolean {
+                        viewModel.search(newText ?: "")
+                        return true
+                    }
+                })
             }
-        })
 
-        binding.toolbar.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                R.id.action_settings -> {
-                    findNavController().navigate(R.id.action_library_to_settings)
-                    true
+            override fun onMenuItemSelected(item: android.view.MenuItem): Boolean {
+                return when (item.itemId) {
+                    R.id.action_settings -> {
+                        findNavController().navigate(R.id.action_library_to_settings)
+                        true
+                    }
+                    else -> false
                 }
-                else -> false
             }
-        }
+        }, viewLifecycleOwner, Lifecycle.State.RESUMED)
     }
 
     private fun setupFab() {

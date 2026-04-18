@@ -9,6 +9,8 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.navigation.NavController
 import androidx.navigation.fragment.NavHostFragment
+import androidx.navigation.ui.AppBarConfiguration
+import androidx.navigation.ui.setupActionBarWithNavController
 import androidx.navigation.ui.setupWithNavController
 import com.cellomusic.app.databinding.ActivityMainBinding
 
@@ -16,6 +18,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var navController: NavController
+    private lateinit var appBarConfiguration: AppBarConfiguration
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -25,6 +28,21 @@ class MainActivity : AppCompatActivity() {
         val navHostFragment = supportFragmentManager
             .findFragmentById(R.id.nav_host_fragment) as NavHostFragment
         navController = navHostFragment.navController
+
+        // Shared top app bar.  Top-level destinations get no Up arrow; every
+        // other destination (ScaleTrainer, Plan Runner, Score Viewer, …)
+        // auto-shows ← and the NavController handles it as popBackStack.
+        setSupportActionBar(binding.toolbar)
+        appBarConfiguration = AppBarConfiguration(
+            setOf(
+                R.id.hubFragment,
+                R.id.libraryFragment,
+                R.id.tunerFragment,
+                R.id.metronomeFragment,
+                R.id.droneFragment
+            )
+        )
+        setupActionBarWithNavController(navController, appBarConfiguration)
 
         binding.bottomNavigation.setupWithNavController(navController)
 
@@ -39,29 +57,51 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Handle BottomNav visibility based on destination.  The Hub is the
-        // app's new landing screen so it gets the bar; Library stays in the
-        // visible set even though it isn't in the bottom menu any more so
-        // users still see their quick-access tools when they drill into
-        // their scores from the Hub.
+        // Chrome visibility per destination.
+        //  · Splash  — no toolbar, no bottom nav (full-bleed intro).
+        //  · ScoreViewer — keep the bottom nav so the practice toolbelt
+        //    (Tuner/Metro/Drone/Library) stays one tap away while reading
+        //    a score.  No nav-menu item matches so no tab is highlighted,
+        //    which is fine — the toolbar's ← arrow makes it obvious this
+        //    is a secondary screen.
+        //  · Everything else that IS a bottom-nav destination shows both.
+        //  · Any other destination (ScaleTrainer, PlanList, PlanRunner,
+        //    BowCoach, dB Meter, Settings, Import, Journal) shows only the
+        //    toolbar and relies on the Up arrow to go back.
         navController.addOnDestinationChangedListener { _, destination, _ ->
-            when (destination.id) {
-                R.id.hubFragment, R.id.libraryFragment, R.id.tunerFragment,
-                R.id.metronomeFragment, R.id.droneFragment,
-                R.id.practiceJournalFragment -> {
-                    binding.bottomNavigation.visibility = android.view.View.VISIBLE
-                }
-                else -> {
-                    binding.bottomNavigation.visibility = android.view.View.GONE
-                }
+            val isSplash = destination.id == R.id.splashFragment
+            binding.appBar.visibility =
+                if (isSplash) android.view.View.GONE else android.view.View.VISIBLE
+
+            val showBottomNav = when (destination.id) {
+                R.id.hubFragment,
+                R.id.libraryFragment,
+                R.id.tunerFragment,
+                R.id.metronomeFragment,
+                R.id.droneFragment,
+                R.id.scoreViewerFragment -> true
+                else -> false
             }
-            // Force portrait on splash, allow all orientations elsewhere
-            if (destination.id == R.id.splashFragment) {
-                requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            } else {
-                requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            }
+            binding.bottomNavigation.visibility =
+                if (showBottomNav) android.view.View.VISIBLE else android.view.View.GONE
+
+            // Force portrait on splash, allow all orientations elsewhere.
+            requestedOrientation =
+                if (isSplash) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
+    }
+
+    override fun onSupportNavigateUp(): Boolean {
+        // Route the toolbar's ← arrow through the same back dispatcher as
+        // hardware back so fragments that installed an
+        // OnBackPressedCallback (PlanRunner's mid-plan confirm dialog,
+        // Journal's ViewPager tab-back) intercept both paths consistently.
+        // Top-level destinations don't render an Up arrow (AppBarConfig),
+        // so this code path only runs on secondary screens where popping
+        // is the right default.
+        onBackPressedDispatcher.onBackPressed()
+        return true
     }
 
     companion object {
