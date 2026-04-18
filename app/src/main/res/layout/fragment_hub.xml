@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/background"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingBottom="28dp">
+
+        <!-- Gold top bar -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:background="@color/antique_gold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="✦  LORD OF THE STRINGS  ✦"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.1"
+            android:textColor="@color/antique_gold"
+            android:fontFamily="serif"
+            android:gravity="center"
+            android:paddingTop="18dp"
+            android:paddingBottom="2dp" />
+
+        <TextView
+            android:id="@+id/tv_greeting"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="12sp"
+            android:letterSpacing="0.08"
+            android:textColor="@color/aged_ivory_dim"
+            android:fontFamily="serif"
+            android:gravity="center"
+            android:paddingBottom="10dp"
+            tools:text="Welcome back — pick your next practice"
+            xmlns:tools="http://schemas.android.com/tools" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginHorizontal="40dp"
+            android:background="@color/antique_gold_dim" />
+
+        <!-- Sections container — HubFragment builds cards here. -->
+        <LinearLayout
+            android:id="@+id/hub_sections"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="14dp"
+            android:paddingTop="12dp" />
+
+        <!-- Bottom gold rule -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:background="@color/antique_gold"
+            android:layout_marginTop="10dp" />
+
+    </LinearLayout>
+</ScrollView>

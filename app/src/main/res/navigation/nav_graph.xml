@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <navigation xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/nav_graph"
     app:startDestination="@id/splashFragment">
 
@@ -8,14 +9,54 @@
         android:id="@+id/splashFragment"
         android:name="com.cellomusic.app.ui.splash.SplashFragment"
         android:label="Splash"
-        tools:layout="@layout/fragment_splash"
-        xmlns:tools="http://schemas.android.com/tools">
+        tools:layout="@layout/fragment_splash">
 
         <action
-            android:id="@+id/action_splash_to_library"
-            app:destination="@id/libraryFragment"
+            android:id="@+id/action_splash_to_hub"
+            app:destination="@id/hubFragment"
             app:popUpTo="@id/splashFragment"
             app:popUpToInclusive="true" />
+
+    </fragment>
+
+    <!-- Central menu: every feature hangs off here so no other screen
+         needs to advertise sibling tools. -->
+    <fragment
+        android:id="@+id/hubFragment"
+        android:name="com.cellomusic.app.ui.hub.HubFragment"
+        android:label="Menu"
+        tools:layout="@layout/fragment_hub">
+
+        <action
+            android:id="@+id/action_hub_to_library"
+            app:destination="@id/libraryFragment" />
+        <action
+            android:id="@+id/action_hub_to_scale_trainer"
+            app:destination="@id/scaleTrainerFragment" />
+        <action
+            android:id="@+id/action_hub_to_plan_list"
+            app:destination="@id/practicePlanListFragment" />
+        <action
+            android:id="@+id/action_hub_to_metronome"
+            app:destination="@id/metronomeFragment" />
+        <action
+            android:id="@+id/action_hub_to_tuner"
+            app:destination="@id/tunerFragment" />
+        <action
+            android:id="@+id/action_hub_to_drone"
+            app:destination="@id/droneFragment" />
+        <action
+            android:id="@+id/action_hub_to_bow_coach"
+            app:destination="@id/bowAnalyticsFragment" />
+        <action
+            android:id="@+id/action_hub_to_decibel"
+            app:destination="@id/decibelMeterFragment" />
+        <action
+            android:id="@+id/action_hub_to_journal"
+            app:destination="@id/practiceJournalFragment" />
+        <action
+            android:id="@+id/action_hub_to_settings"
+            app:destination="@id/settingsFragment" />
 
     </fragment>
 
@@ -23,8 +64,7 @@
         android:id="@+id/libraryFragment"
         android:name="com.cellomusic.app.ui.library.LibraryFragment"
         android:label="Library"
-        tools:layout="@layout/fragment_library"
-        xmlns:tools="http://schemas.android.com/tools">
+        tools:layout="@layout/fragment_library">
 
         <action
             android:id="@+id/action_library_to_viewer"
@@ -44,32 +84,19 @@
         android:id="@+id/tunerFragment"
         android:name="com.cellomusic.app.ui.tuner.TunerFragment"
         android:label="Tuner"
-        tools:layout="@layout/fragment_tuner"
-        xmlns:tools="http://schemas.android.com/tools" />
+        tools:layout="@layout/fragment_tuner" />
 
     <fragment
         android:id="@+id/metronomeFragment"
         android:name="com.cellomusic.app.ui.metronome.MetronomeFragment"
         android:label="Metronome"
-        tools:layout="@layout/fragment_metronome"
-        xmlns:tools="http://schemas.android.com/tools">
-
-        <action
-            android:id="@+id/action_metronome_to_scale_trainer"
-            app:destination="@id/scaleTrainerFragment" />
-
-        <action
-            android:id="@+id/action_metronome_to_plan_list"
-            app:destination="@id/practicePlanListFragment" />
-
-    </fragment>
+        tools:layout="@layout/fragment_metronome" />
 
     <fragment
         android:id="@+id/practicePlanListFragment"
         android:name="com.cellomusic.app.ui.plan.PracticePlanListFragment"
         android:label="Practice Plans"
-        tools:layout="@layout/fragment_practice_plan_list"
-        xmlns:tools="http://schemas.android.com/tools">
+        tools:layout="@layout/fragment_practice_plan_list">
 
         <action
             android:id="@+id/action_plan_list_to_plan_runner"
@@ -81,8 +108,7 @@
         android:id="@+id/practicePlanRunnerFragment"
         android:name="com.cellomusic.app.ui.plan.PracticePlanRunnerFragment"
         android:label="Plan Runner"
-        tools:layout="@layout/fragment_practice_plan_runner"
-        xmlns:tools="http://schemas.android.com/tools">
+        tools:layout="@layout/fragment_practice_plan_runner">
 
         <argument
             android:name="planId"
@@ -96,46 +122,31 @@
         android:id="@+id/scaleTrainerFragment"
         android:name="com.cellomusic.app.ui.scale.ScaleTrainerFragment"
         android:label="Scale Trainer"
-        tools:layout="@layout/fragment_scale_trainer"
-        xmlns:tools="http://schemas.android.com/tools" />
+        tools:layout="@layout/fragment_scale_trainer" />
 
     <fragment
         android:id="@+id/droneFragment"
         android:name="com.cellomusic.app.ui.drone.DroneFragment"
         android:label="Drone"
-        tools:layout="@layout/fragment_drone"
-        xmlns:tools="http://schemas.android.com/tools">
-
-        <action
-            android:id="@+id/action_drone_to_decibel"
-            app:destination="@id/decibelMeterFragment" />
-
-        <action
-            android:id="@+id/action_drone_to_bow_coach"
-            app:destination="@id/bowAnalyticsFragment" />
-
-    </fragment>
+        tools:layout="@layout/fragment_drone" />
 
     <fragment
         android:id="@+id/practiceJournalFragment"
         android:name="com.cellomusic.app.ui.journal.JournalHostFragment"
         android:label="Journal"
-        tools:layout="@layout/fragment_journal_host"
-        xmlns:tools="http://schemas.android.com/tools" />
+        tools:layout="@layout/fragment_journal_host" />
 
     <fragment
         android:id="@+id/decibelMeterFragment"
         android:name="com.cellomusic.app.ui.decibel.DecibelMeterFragment"
         android:label="dB Meter"
-        tools:layout="@layout/fragment_decibel_meter"
-        xmlns:tools="http://schemas.android.com/tools" />
+        tools:layout="@layout/fragment_decibel_meter" />
 
     <fragment
         android:id="@+id/scoreViewerFragment"
         android:name="com.cellomusic.app.ui.viewer.ScoreViewerFragment"
         android:label="Score"
-        tools:layout="@layout/fragment_score_viewer"
-        xmlns:tools="http://schemas.android.com/tools">
+        tools:layout="@layout/fragment_score_viewer">
 
         <argument
             android:name="scoreId"
@@ -148,21 +159,18 @@
         android:id="@+id/settingsFragment"
         android:name="com.cellomusic.app.ui.settings.SettingsFragment"
         android:label="Settings"
-        tools:layout="@layout/fragment_settings"
-        xmlns:tools="http://schemas.android.com/tools" />
+        tools:layout="@layout/fragment_settings" />
 
     <fragment
         android:id="@+id/importFragment"
         android:name="com.cellomusic.app.ui.import_.ImportFragment"
         android:label="Import Score"
-        xmlns:tools="http://schemas.android.com/tools"
         tools:layout="@layout/fragment_library" />
 
     <fragment
         android:id="@+id/bowAnalyticsFragment"
         android:name="com.cellomusic.app.ui.bow.BowAnalyticsFragment"
         android:label="Bow Coach"
-        tools:layout="@layout/fragment_bow_analytics"
-        xmlns:tools="http://schemas.android.com/tools" />
+        tools:layout="@layout/fragment_bow_analytics" />
 
 </navigation>

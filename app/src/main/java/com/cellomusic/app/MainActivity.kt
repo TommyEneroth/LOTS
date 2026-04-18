@@ -39,11 +39,16 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Handle BottomNav visibility based on destination
+        // Handle BottomNav visibility based on destination.  The Hub is the
+        // app's new landing screen so it gets the bar; Library stays in the
+        // visible set even though it isn't in the bottom menu any more so
+        // users still see their quick-access tools when they drill into
+        // their scores from the Hub.
         navController.addOnDestinationChangedListener { _, destination, _ ->
             when (destination.id) {
-                R.id.libraryFragment, R.id.tunerFragment, R.id.metronomeFragment,
-                R.id.droneFragment, R.id.practiceJournalFragment -> {
+                R.id.hubFragment, R.id.libraryFragment, R.id.tunerFragment,
+                R.id.metronomeFragment, R.id.droneFragment,
+                R.id.practiceJournalFragment -> {
                     binding.bottomNavigation.visibility = android.view.View.VISIBLE
                 }
                 else -> {

@@ -14,8 +14,6 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
-import androidx.navigation.fragment.findNavController
-import com.cellomusic.app.R
 import com.cellomusic.app.audio.tuner.TunerEngine
 import com.cellomusic.app.databinding.FragmentDroneBinding
 import kotlinx.coroutines.Dispatchers
@@ -53,12 +51,8 @@ class DroneFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         setupDroneButtons()
         setupSlider()
-        binding.btnOpenDbMeter.setOnClickListener {
-            findNavController().navigate(R.id.action_drone_to_decibel)
-        }
-        binding.btnOpenBowCoach.setOnClickListener {
-            findNavController().navigate(R.id.action_drone_to_bow_coach)
-        }
+        // Sibling tools (dB Meter, Bow Coach) used to be navigable from
+        // inline buttons here; they're on the Hub menu now.
         binding.btnStartDrone.setOnClickListener {
             if (droneRunning) stopDrone() else startDrone()
         }

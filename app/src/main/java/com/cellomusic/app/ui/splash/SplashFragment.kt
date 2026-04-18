@@ -87,7 +87,10 @@ class SplashFragment : Fragment() {
         binding.touchOverlay.setOnClickListener {
             stopMusic()
             requireActivity().window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
-            findNavController().navigate(R.id.action_splash_to_library)
+            // Land on the Hub so every feature is one tap away — no more
+            // deep-linking straight into Library, which used to hide tools
+            // like Scale Trainer / Bow Coach behind inline buttons.
+            findNavController().navigate(R.id.action_splash_to_hub)
         }
     }
 
