@@ -58,6 +58,38 @@
             android:id="@+id/action_metronome_to_scale_trainer"
             app:destination="@id/scaleTrainerFragment" />
 
+        <action
+            android:id="@+id/action_metronome_to_plan_list"
+            app:destination="@id/practicePlanListFragment" />
+
+    </fragment>
+
+    <fragment
+        android:id="@+id/practicePlanListFragment"
+        android:name="com.cellomusic.app.ui.plan.PracticePlanListFragment"
+        android:label="Practice Plans"
+        tools:layout="@layout/fragment_practice_plan_list"
+        xmlns:tools="http://schemas.android.com/tools">
+
+        <action
+            android:id="@+id/action_plan_list_to_plan_runner"
+            app:destination="@id/practicePlanRunnerFragment" />
+
+    </fragment>
+
+    <fragment
+        android:id="@+id/practicePlanRunnerFragment"
+        android:name="com.cellomusic.app.ui.plan.PracticePlanRunnerFragment"
+        android:label="Plan Runner"
+        tools:layout="@layout/fragment_practice_plan_runner"
+        xmlns:tools="http://schemas.android.com/tools">
+
+        <argument
+            android:name="planId"
+            app:argType="string"
+            app:nullable="true"
+            android:defaultValue="@null" />
+
     </fragment>
 
     <fragment

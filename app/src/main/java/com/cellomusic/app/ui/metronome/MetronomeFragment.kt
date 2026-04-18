@@ -124,6 +124,15 @@ class MetronomeFragment : Fragment() {
             binding.beatIndicator.stop()
             findNavController().navigate(R.id.action_metronome_to_scale_trainer)
         }
+
+        // Practice Plans — same stop-first behaviour so the plan runner's
+        // embedded metronome starts clean.
+        binding.btnOpenPracticePlans.setOnClickListener {
+            viewModel.stop()
+            binding.btnPlayStop.text = "Start"
+            binding.beatIndicator.stop()
+            findNavController().navigate(R.id.action_metronome_to_plan_list)
+        }
     }
 
     private fun observeViewModel() {
