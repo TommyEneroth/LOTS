@@ -129,6 +129,24 @@
             android:id="@+id/action_plan_list_to_plan_runner"
             app:destination="@id/practicePlanRunnerFragment" />
 
+        <action
+            android:id="@+id/action_plan_list_to_plan_editor"
+            app:destination="@id/practicePlanEditorFragment" />
+
+    </fragment>
+
+    <fragment
+        android:id="@+id/practicePlanEditorFragment"
+        android:name="com.cellomusic.app.ui.plan.PracticePlanEditorFragment"
+        android:label="Plan Editor"
+        tools:layout="@layout/fragment_practice_plan_editor">
+
+        <argument
+            android:name="planId"
+            app:argType="string"
+            app:nullable="true"
+            android:defaultValue="@null" />
+
     </fragment>
 
     <fragment

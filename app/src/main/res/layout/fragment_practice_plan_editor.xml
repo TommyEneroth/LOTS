@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Editor for user-authored practice plans.  Visual identity mirrors the
+  plan list + runner screens (gold top/bottom rules, antique-gold
+  headers, dark-oak panels for block cards) so creating a plan feels
+  like an extension of browsing them.
+
+  The blocks themselves are *not* declared here — PracticePlanEditorFragment
+  injects one card per draft block into @+id/blocks_container so the
+  editor can add/remove/reorder blocks purely in Kotlin without
+  re-inflating a layout.
+-->
+<ScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/background"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingBottom="32dp">
+
+        <!-- Gold top rule -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:background="@color/antique_gold" />
+
+        <TextView
+            android:id="@+id/tv_editor_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="✦  NEW PLAN  ✦"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.08"
+            android:textColor="@color/antique_gold"
+            android:fontFamily="serif"
+            android:gravity="center"
+            android:paddingTop="16dp"
+            android:paddingBottom="4dp" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginHorizontal="40dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="14dp"
+            android:background="@color/antique_gold_dim" />
+
+        <!-- Plan name -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="PLAN NAME"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.2"
+            android:textColor="@color/antique_gold"
+            android:fontFamily="serif"
+            android:paddingHorizontal="16dp" />
+
+        <EditText
+            android:id="@+id/et_plan_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="e.g., Monday Technique"
+            android:inputType="textCapSentences"
+            android:maxLines="1"
+            android:textSize="15sp"
+            android:textColor="@color/aged_ivory"
+            android:textColorHint="@color/aged_ivory_dim"
+            android:fontFamily="serif"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="10dp"
+            android:importantForAutofill="no" />
+
+        <!-- Description -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="DESCRIPTION (OPTIONAL)"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.2"
+            android:textColor="@color/antique_gold"
+            android:fontFamily="serif"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="4dp" />
+
+        <EditText
+            android:id="@+id/et_plan_description"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="What is this plan for? (shown on the plan card)"
+            android:inputType="textMultiLine|textCapSentences"
+            android:minLines="2"
+            android:maxLines="4"
+            android:textSize="13sp"
+            android:textColor="@color/aged_ivory"
+            android:textColorHint="@color/aged_ivory_dim"
+            android:fontFamily="serif"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="10dp"
+            android:importantForAutofill="no" />
+
+        <!-- Blocks header -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="BLOCKS"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.2"
+            android:textColor="@color/antique_gold"
+            android:fontFamily="serif"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="2dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Each block becomes one timed segment in the runner."
+            android:textSize="11sp"
+            android:textColor="@color/aged_ivory_dim"
+            android:fontFamily="serif"
+            android:paddingHorizontal="16dp"
+            android:paddingBottom="6dp" />
+
+        <!-- Dynamic list of block cards injected from the fragment. -->
+        <LinearLayout
+            android:id="@+id/blocks_container"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="12dp" />
+
+        <!-- "+ Add block" button -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_add_block"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:text="+ Add block"
+            android:textSize="13sp"
+            android:textColor="@color/antique_gold"
+            android:textAllCaps="false"
+            android:letterSpacing="0.04"
+            android:layout_marginHorizontal="12dp"
+            android:layout_marginTop="4dp"
+            app:strokeColor="@color/antique_gold_dim"
+            app:strokeWidth="1dp"
+            app:backgroundTint="@android:color/transparent"
+            xmlns:app="http://schemas.android.com/apk/res-auto" />
+
+        <!-- Save / Cancel row -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp"
+            android:paddingTop="18dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_cancel"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:text="Cancel"
+                android:textColor="@color/aged_ivory_dim"
+                android:textAllCaps="false"
+                app:strokeColor="@color/aged_ivory_dim"
+                app:strokeWidth="1dp"
+                app:backgroundTint="@android:color/transparent"
+                xmlns:app="http://schemas.android.com/apk/res-auto" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_save"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:text="✓  Save Plan"
+                android:textColor="@color/oak_deep"
+                android:textAllCaps="false"
+                android:letterSpacing="0.04"
+                app:backgroundTint="@color/antique_gold"
+                xmlns:app="http://schemas.android.com/apk/res-auto" />
+        </LinearLayout>
+
+        <!-- Bottom gold rule -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:background="@color/antique_gold"
+            android:layout_marginTop="20dp" />
+
+    </LinearLayout>
+</ScrollView>

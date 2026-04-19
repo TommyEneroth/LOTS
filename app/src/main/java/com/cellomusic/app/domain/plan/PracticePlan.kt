@@ -1,5 +1,7 @@
 package com.cellomusic.app.domain.plan
 
+import kotlinx.serialization.Serializable
+
 /**
  * A single timed segment inside a [PracticePlan] — e.g. "Long Tones, 2 min,
  * no metronome" or "C major scale, 3 min, 60 bpm".
@@ -16,7 +18,13 @@ package com.cellomusic.app.domain.plan
  * @param bpm    If > 0 the runner's embedded metronome auto-starts at this
  *               tempo when the block begins.  0 = no metronome (free play,
  *               long tones, ear training, etc.).
+ *
+ * @Serializable so user-authored plans can persist their block lists as a
+ * single JSON TEXT column (see PracticePlanEntity.blocksJson).  The preset
+ * plans in [PresetPlans] don't use this path — they live as in-memory
+ * objects — but sharing one type keeps the domain API uniform.
  */
+@Serializable
 data class PracticeBlock(
     val title: String,
     val hint: String,

@@ -85,12 +85,21 @@ class PracticePlanRunnerFragment : Fragment() {
             view.findViewById(R.id.plan_dot_4)
         )
 
-        // Load the plan from the nav arguments.  Fail soft: pop back if the id is missing.
+        // Load the plan from the nav arguments asynchronously — user-
+        // authored plans require a database hit, and a preset still
+        // resolves in-memory.  Fail soft: pop back if the id is missing
+        // or neither pool knows it (stale shortcut, deleted user plan).
         val planId = arguments?.getString("planId")
-        if (planId.isNullOrEmpty() || !vm.loadPreset(planId)) {
+        if (planId.isNullOrEmpty()) {
             Toast.makeText(requireContext(), "Plan not found", Toast.LENGTH_SHORT).show()
             findNavController().popBackStack()
             return
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            if (!vm.loadPlanById(planId)) {
+                Toast.makeText(requireContext(), "Plan not found", Toast.LENGTH_SHORT).show()
+                findNavController().popBackStack()
+            }
         }
 
         // ── Button wiring ──

@@ -8,12 +8,12 @@ import com.cellomusic.app.data.db.AppDatabase
 import com.cellomusic.app.data.repository.AchievementRepository
 import com.cellomusic.app.data.repository.GamificationRepository
 import com.cellomusic.app.data.repository.JournalRepository
+import com.cellomusic.app.data.repository.PracticePlanRepository
 import com.cellomusic.app.data.repository.StreakResult
 import com.cellomusic.app.domain.achievement.AchievementCatalog
 import com.cellomusic.app.domain.gamification.LevelTitles
 import com.cellomusic.app.domain.plan.PracticeBlock
 import com.cellomusic.app.domain.plan.PracticePlan
-import com.cellomusic.app.domain.plan.PresetPlans
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlin.math.max
@@ -47,6 +47,7 @@ class PracticePlanRunnerViewModel(app: Application) : AndroidViewModel(app) {
     private val achievementRepo = AchievementRepository(
         db.achievementDao(), db.practiceSessionDao(), db.gamificationDao()
     )
+    private val planRepo = PracticePlanRepository(db.practicePlanDao())
 
     private val engine = MetronomeEngine()
     val beatState: StateFlow<MetronomeEngine.BeatState> = engine.beatState
@@ -95,9 +96,14 @@ class PracticePlanRunnerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Load a preset by id.  Returns false if no such preset exists. */
-    fun loadPreset(presetId: String): Boolean {
-        val p = PresetPlans.byId(presetId) ?: return false
+    /**
+     * Load any plan — shipped preset *or* user-authored — by its
+     * unified domain id.  Suspends because user plans require a
+     * database hit; presets resolve in memory.  Returns false if no
+     * match in either pool.
+     */
+    suspend fun loadPlanById(planId: String): Boolean {
+        val p = planRepo.findById(planId) ?: return false
         loadPlan(p)
         return true
     }
