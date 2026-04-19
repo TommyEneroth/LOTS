@@ -2,6 +2,7 @@ package com.cellomusic.app.ui.hub
 
 import android.graphics.Typeface
 import android.os.Bundle
+import android.text.format.DateUtils
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -10,9 +11,18 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.IdRes
 import androidx.core.content.ContextCompat
+import androidx.core.os.bundleOf
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import com.cellomusic.app.R
+import com.cellomusic.app.data.db.AppDatabase
+import com.cellomusic.app.data.db.entity.PracticeSessionEntity
+import com.cellomusic.app.data.repository.JournalRepository
+import com.cellomusic.app.domain.plan.PresetPlans
+import kotlinx.coroutines.launch
 import java.util.Calendar
 
 /**
@@ -102,10 +112,193 @@ class HubFragment : Fragment() {
 
         val container = view.findViewById<LinearLayout>(R.id.hub_sections)
         container.removeAllViews()
+
+        // Slot 0: "Resume last practice" card — populated asynchronously
+        // from the journal.  We reserve an empty container now so the card
+        // can slide in above the first section header without re-ordering
+        // the rest of the menu when the data arrives.
+        val resumeSlot = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        container.addView(resumeSlot)
+
         for (section in sections) {
             container.addView(buildSectionHeader(section.header))
             container.addView(buildTileGrid(section.tiles))
         }
+
+        observeResumeCard(resumeSlot)
+    }
+
+    // ── "Resume last practice" row ──────────────────────────────────────
+    //
+    // Fetches the most-recent journal entry and surfaces it as a tap-to-
+    // resume card at the top of the Hub.  Goals:
+    //   · Zero-friction "what was I just doing?" continuation.
+    //   · Stays accurate when the student comes back from e.g. Plan Runner
+    //     having just logged a new session — the underlying Flow
+    //     re-emits, so the card updates without a manual refresh.
+    //
+    // Navigation target per entry type:
+    //   · Journal entry has a scoreId that resolves → open that score.
+    //   · Journal entry's pieceName starts with "Plan: <name> — …" and
+    //     <name> matches a preset → relaunch that preset in the runner.
+    //   · Plan entry with no preset match → jump to Plan list.
+    //   · Anything else → open the Journal (best-effort fallback).
+
+    private fun observeResumeCard(slot: LinearLayout) {
+        val db = AppDatabase.getInstance(requireContext().applicationContext)
+        val journalRepo = JournalRepository(db.practiceSessionDao())
+        val scoreDao = db.scoreDao()
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                journalRepo.getMostRecentSession().collect { session ->
+                    slot.removeAllViews()
+                    if (session == null) {
+                        slot.visibility = View.GONE
+                    } else {
+                        slot.addView(buildResumeCard(session, scoreDao))
+                        slot.visibility = View.VISIBLE
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Build the single-line resume card.  Tap-handler resolves the nav
+     * target lazily (needs a suspend DAO lookup for scoreId), which is
+     * fine because it's off the critical path — the card is built
+     * immediately with only the info we already have.
+     */
+    private fun buildResumeCard(
+        session: PracticeSessionEntity,
+        scoreDao: com.cellomusic.app.data.db.dao.ScoreDao
+    ): View {
+        val ctx = requireContext()
+        val card = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ContextCompat.getDrawable(ctx, R.drawable.bg_oak_panel)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            isClickable = true
+            isFocusable = true
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            lp.bottomMargin = dp(6)
+            layoutParams = lp
+            setOnClickListener {
+                viewLifecycleOwner.lifecycleScope.launch {
+                    navigateToResumeTarget(session, scoreDao)
+                }
+            }
+        }
+
+        // "RESUME" eyebrow label.
+        card.addView(TextView(ctx).apply {
+            text = "↻  RESUME LAST PRACTICE"
+            textSize = 10f
+            setTypeface(Typeface.SERIF, Typeface.BOLD)
+            setTextColor(ContextCompat.getColor(ctx, R.color.antique_gold))
+            letterSpacing = 0.2f
+            includeFontPadding = false
+        })
+
+        // Primary line: the piece / block / activity name.
+        card.addView(TextView(ctx).apply {
+            text = session.pieceName.ifBlank { "Session" }
+            textSize = 14f
+            setTypeface(Typeface.SERIF, Typeface.BOLD)
+            setTextColor(ContextCompat.getColor(ctx, R.color.aged_ivory))
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            includeFontPadding = false
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            lp.topMargin = dp(2)
+            layoutParams = lp
+        })
+
+        // Sub-line: relative time + duration.  "2 hours ago · 12 min"
+        val relative = DateUtils.getRelativeTimeSpanString(
+            session.timestampMs,
+            System.currentTimeMillis(),
+            DateUtils.MINUTE_IN_MILLIS,
+            DateUtils.FORMAT_ABBREV_RELATIVE
+        )
+        card.addView(TextView(ctx).apply {
+            text = "$relative  ·  ${session.durationMin} min"
+            textSize = 11f
+            typeface = Typeface.SERIF
+            setTextColor(ContextCompat.getColor(ctx, R.color.aged_ivory_dim))
+            includeFontPadding = false
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            lp.topMargin = dp(1)
+            layoutParams = lp
+        })
+
+        return card
+    }
+
+    private suspend fun navigateToResumeTarget(
+        session: PracticeSessionEntity,
+        scoreDao: com.cellomusic.app.data.db.dao.ScoreDao
+    ) {
+        val nav = findNavController()
+        // 1 — Score-backed entry: open that exact score.  Needs a UUID →
+        //     Long-id lookup because ScoreViewer takes the row-id, not the
+        //     Score domain model's UUID.
+        val uuid = session.scoreId
+        if (!uuid.isNullOrEmpty()) {
+            val entity = scoreDao.getScoreByScoreId(uuid)
+            if (entity != null) {
+                try {
+                    nav.navigate(
+                        R.id.scoreViewerFragment,
+                        bundleOf("scoreId" to entity.id)
+                    )
+                } catch (_: IllegalArgumentException) { /* stale nav */ }
+                return
+            }
+        }
+        // 2 — Plan-backed entry: pieceName follows "Plan: <name> — <block>".
+        //     If <name> matches a shipped preset, relaunch it; otherwise
+        //     drop the user at the plan list.
+        val planPrefix = "Plan: "
+        if (session.pieceName.startsWith(planPrefix)) {
+            val namePart = session.pieceName
+                .removePrefix(planPrefix)
+                .substringBefore(" — ")
+                .trim()
+            val preset = PresetPlans.ALL.firstOrNull { it.name == namePart }
+            try {
+                if (preset != null) {
+                    nav.navigate(
+                        R.id.practicePlanRunnerFragment,
+                        bundleOf("planId" to preset.id)
+                    )
+                } else {
+                    nav.navigate(R.id.action_hub_to_plan_list)
+                }
+            } catch (_: IllegalArgumentException) { /* stale nav */ }
+            return
+        }
+        // 3 — Fallback: journal (the student can see the row themselves).
+        try {
+            nav.navigate(R.id.action_hub_to_journal)
+        } catch (_: IllegalArgumentException) { /* stale nav */ }
     }
 
     /** "Good morning — pick your next practice" etc.  Small dose of warmth. */

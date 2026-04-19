@@ -3,11 +3,21 @@ package com.cellomusic.app.data.repository
 import com.cellomusic.app.data.db.dao.PracticeSessionDao
 import com.cellomusic.app.data.db.entity.PracticeSessionEntity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 class JournalRepository(private val sessionDao: PracticeSessionDao) {
 
     fun getRecentSessions(limit: Int = 14): Flow<List<PracticeSessionEntity>> =
         sessionDao.getRecent(limit)
+
+    /**
+     * Single-row flow of the most-recent journal entry, or null if the
+     * student has never logged a session.  Used by the Hub's "Resume
+     * last practice" row so it updates reactively when a session is
+     * written (e.g. after finishing a plan).
+     */
+    fun getMostRecentSession(): Flow<PracticeSessionEntity?> =
+        sessionDao.getRecent(1).map { it.firstOrNull() }
 
     fun getAllSessions(): Flow<List<PracticeSessionEntity>> = sessionDao.getAll()
 
