@@ -1,6 +1,7 @@
 package com.cellomusic.app
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -9,6 +10,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.navigation.NavController
 import androidx.navigation.fragment.NavHostFragment
+import androidx.navigation.navOptions
 import androidx.navigation.ui.AppBarConfiguration
 import androidx.navigation.ui.setupActionBarWithNavController
 import androidx.navigation.ui.setupWithNavController
@@ -105,6 +107,59 @@ class MainActivity : AppCompatActivity() {
                 if (isSplash) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                 else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
+
+        // Home-screen shortcuts (xml/shortcuts.xml) launch us with a
+        // "shortcut_target" extra.  Route it now — on cold start this
+        // immediately replaces splashFragment with the requested tool.
+        handleShortcutIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // App was already running when the user tapped a shortcut.  Keep
+        // setIntent() so any config change re-reads the latest intent,
+        // but clear the target extra inside the handler so rotation
+        // doesn't re-navigate.
+        setIntent(intent)
+        handleShortcutIntent(intent)
+    }
+
+    /**
+     * If [intent] carries a `shortcut_target` extra (from
+     * [xml/shortcuts.xml][R.xml.shortcuts]), reset the nav back stack
+     * with Hub as the root and then jump to the requested screen.  Net
+     * effect for the user: tapping a launcher shortcut lands them on
+     * the tool, and back-press drops them on the Hub — identical to
+     * tapping the tile from the menu.
+     *
+     * One-shot: the extra is consumed so configuration changes
+     * (rotation, theme switch) don't re-navigate.
+     */
+    private fun handleShortcutIntent(intent: Intent?) {
+        val target = intent?.getStringExtra(EXTRA_SHORTCUT_TARGET) ?: return
+        intent.removeExtra(EXTRA_SHORTCUT_TARGET)
+
+        // Clear the nav back stack so Hub is the only entry beneath the
+        // destination we're about to open.  popUpTo the graph root +
+        // inclusive is the canonical "reset" recipe for Navigation.
+        val clearToHub = navOptions {
+            popUpTo(R.id.nav_graph) { inclusive = true }
+            launchSingleTop = true
+        }
+        navController.navigate(R.id.hubFragment, null, clearToHub)
+
+        when (target) {
+            SHORTCUT_WARMUP -> {
+                // PresetPlans.QUICK_WARMUP.id — the 5-min preset that
+                // ships with the app.  Going through plan runner directly
+                // skips the plan-list picker, which is the whole point.
+                val args = Bundle().apply { putString("planId", "preset_warmup_5") }
+                navController.navigate(R.id.practicePlanRunnerFragment, args)
+            }
+            SHORTCUT_METRONOME -> navController.navigate(R.id.action_hub_to_metronome)
+            SHORTCUT_JOURNAL   -> navController.navigate(R.id.action_hub_to_journal)
+            // Unknown target: just leave the user on Hub rather than crashing.
+        }
     }
 
     override fun onSupportNavigateUp(): Boolean {
@@ -121,5 +176,12 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val REQ_NOTIFICATION_PERMISSION = 1001
+
+        // Keys for the launcher-shortcut contract.  Must match the
+        // <extra> values in res/xml/shortcuts.xml.
+        private const val EXTRA_SHORTCUT_TARGET = "shortcut_target"
+        private const val SHORTCUT_WARMUP    = "warmup"
+        private const val SHORTCUT_METRONOME = "metronome"
+        private const val SHORTCUT_JOURNAL   = "journal"
     }
 }

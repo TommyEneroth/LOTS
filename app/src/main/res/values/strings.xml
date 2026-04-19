@@ -24,6 +24,14 @@
 
     <string name="widget_description">Practice progress: today\'s XP ring and streak count</string>
 
+    <!-- Home-screen long-press shortcuts (Android launcher). -->
+    <string name="shortcut_warmup_short">Warm-Up</string>
+    <string name="shortcut_warmup_long">Start 5-minute warm-up</string>
+    <string name="shortcut_metronome_short">Metronome</string>
+    <string name="shortcut_metronome_long">Open metronome</string>
+    <string name="shortcut_journal_short">Journal</string>
+    <string name="shortcut_journal_long">Log a practice session</string>
+
     <string-array name="strain_areas">
         <item>None</item>
         <item>Neck</item>

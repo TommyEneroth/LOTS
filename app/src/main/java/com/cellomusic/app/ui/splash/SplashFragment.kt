@@ -123,6 +123,13 @@ class SplashFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         stopMusic()
+        // Symmetric cleanup with the addFlags() in onViewCreated.  The
+        // tap-through path also clears this, but a programmatic pop
+        // (e.g. home-screen shortcut replacing splash with Hub via
+        // MainActivity.handleShortcutIntent) skips the touch listener,
+        // so without this every post-splash screen would render behind
+        // the status bar.
+        activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
         _binding = null
     }
 }

@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Home-screen long-press shortcuts.  Each shortcut launches
+  MainActivity with an "shortcut_target" string extra; MainActivity
+  intercepts that in onCreate / onNewIntent, clears the nav back
+  stack down to hubFragment, and then navigates to the requested
+  destination.  Net effect: back-press from the shortcut-opened
+  screen lands on Hub, exactly as if the user had tapped the tile.
+
+  Static rather than dynamic so the shortcuts are visible from the
+  first install (before the app has been launched).  Add new
+  entries here — no Kotlin change needed unless the target is a
+  brand-new destination.
+-->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- #1 — Quick Warm-Up: jumps straight into the 5-minute preset
+         practice plan.  Primary "I want to play now" entry point. -->
+    <shortcut
+        android:shortcutId="quick_warmup"
+        android:enabled="true"
+        android:icon="@drawable/ic_flame"
+        android:shortcutShortLabel="@string/shortcut_warmup_short"
+        android:shortcutLongLabel="@string/shortcut_warmup_long">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="com.cellomusic.app"
+            android:targetClass="com.cellomusic.app.MainActivity">
+            <extra
+                android:name="shortcut_target"
+                android:value="warmup" />
+        </intent>
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+
+    <!-- #2 — Open Metronome: zero-friction path for scale / rhythm work. -->
+    <shortcut
+        android:shortcutId="open_metronome"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_metronome"
+        android:shortcutShortLabel="@string/shortcut_metronome_short"
+        android:shortcutLongLabel="@string/shortcut_metronome_long">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="com.cellomusic.app"
+            android:targetClass="com.cellomusic.app.MainActivity">
+            <extra
+                android:name="shortcut_target"
+                android:value="metronome" />
+        </intent>
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+
+    <!-- #3 — Log a Session: lands on the journal so the student can
+         record what they just played without navigating through the Hub. -->
+    <shortcut
+        android:shortcutId="log_journal"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_journal"
+        android:shortcutShortLabel="@string/shortcut_journal_short"
+        android:shortcutLongLabel="@string/shortcut_journal_long">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="com.cellomusic.app"
+            android:targetClass="com.cellomusic.app.MainActivity">
+            <extra
+                android:name="shortcut_target"
+                android:value="journal" />
+        </intent>
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+
+</shortcuts>
