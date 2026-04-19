@@ -53,14 +53,16 @@ class HubFragment : Fragment() {
                         R.id.action_hub_to_library),
                     Tile("🎵", "Scale Trainer", "Guided drills",
                         R.id.action_hub_to_scale_trainer),
-                    Tile("📋", "Practice Plans", "Warm-ups &amp; routines",
-                        R.id.action_hub_to_plan_list)
+                    Tile("📋", "Practice Plans", "Warm-ups & routines",
+                        R.id.action_hub_to_plan_list),
+                    Tile("📖", "Journal", "Log & review sessions",
+                        R.id.action_hub_to_journal)
                 )
             ),
             Section(
                 header = "TOOLS",
                 tiles = listOf(
-                    Tile("🎼", "Metronome", "Tap tempo &amp; clicks",
+                    Tile("🎼", "Metronome", "Tap tempo & clicks",
                         R.id.action_hub_to_metronome),
                     Tile("🎶", "Tuner", "Check intonation",
                         R.id.action_hub_to_tuner),
@@ -78,11 +80,9 @@ class HubFragment : Fragment() {
                 )
             ),
             Section(
-                header = "PROGRESS",
+                header = "CONFIGURATION",
                 tiles = listOf(
-                    Tile("📖", "Journal", "Log &amp; review sessions",
-                        R.id.action_hub_to_journal),
-                    Tile("⚙\uFE0F", "Settings", "Preferences &amp; export",
+                    Tile("⚙\uFE0F", "Settings", "Preferences & export",
                         R.id.action_hub_to_settings)
                 )
             )
@@ -126,15 +126,15 @@ class HubFragment : Fragment() {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
-            lp.topMargin = dp(14)
-            lp.bottomMargin = dp(6)
+            lp.topMargin = dp(8)
+            lp.bottomMargin = dp(4)
             layoutParams = lp
         }
         // Short gold rule on either side of the header, with the label centred.
         container.addView(makeRule())
         container.addView(TextView(ctx).apply {
             text = label
-            textSize = 11f
+            textSize = 10f
             setTypeface(Typeface.SERIF, Typeface.BOLD)
             setTextColor(ContextCompat.getColor(ctx, R.color.antique_gold))
             letterSpacing = 0.24f
@@ -175,7 +175,7 @@ class HubFragment : Fragment() {
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 )
-                lp.bottomMargin = dp(8)
+                lp.bottomMargin = dp(6)
                 layoutParams = lp
             }
             row.addView(buildTileCard(tiles[i]))
@@ -200,12 +200,12 @@ class HubFragment : Fragment() {
         val card = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             background = ContextCompat.getDrawable(ctx, R.drawable.bg_oak_panel)
-            setPadding(dp(14), dp(16), dp(14), dp(16))
+            setPadding(dp(10), dp(10), dp(10), dp(10))
             gravity = Gravity.CENTER_HORIZONTAL
             isClickable = true
             isFocusable = true
             // Minimum height so 2-line and 1-line subtitles yield the same-height card.
-            minimumHeight = dp(128)
+            minimumHeight = dp(92)
             val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             lp.marginStart = dp(6)
             lp.marginEnd = dp(6)
@@ -221,8 +221,9 @@ class HubFragment : Fragment() {
 
         card.addView(TextView(ctx).apply {
             text = tile.icon
-            textSize = 30f
+            textSize = 22f
             gravity = Gravity.CENTER
+            includeFontPadding = false
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -231,25 +232,27 @@ class HubFragment : Fragment() {
 
         card.addView(TextView(ctx).apply {
             text = tile.title
-            textSize = 15f
+            textSize = 13f
             setTypeface(Typeface.SERIF, Typeface.BOLD)
             setTextColor(ContextCompat.getColor(ctx, R.color.antique_gold))
             letterSpacing = 0.04f
             gravity = Gravity.CENTER
+            includeFontPadding = false
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
-            lp.topMargin = dp(6)
+            lp.topMargin = dp(4)
             layoutParams = lp
         })
 
         card.addView(TextView(ctx).apply {
             text = tile.subtitle
-            textSize = 11f
+            textSize = 10f
             typeface = Typeface.SERIF
             setTextColor(ContextCompat.getColor(ctx, R.color.aged_ivory_dim))
             gravity = Gravity.CENTER
+            includeFontPadding = false
             setLineSpacing(dp(1).toFloat(), 1f)
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
