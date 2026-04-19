@@ -62,7 +62,10 @@ class HubFragment : Fragment() {
             Section(
                 header = "TOOLS",
                 tiles = listOf(
-                    Tile("🎼", "Metronome", "Tap tempo & clicks",
+                    // 𝄢 = U+1D122 MUSICAL SYMBOL F CLEF — the bass clef, which
+                    // is the cello's primary clef.  Rendered via the default
+                    // Noto Symbols 2 coverage shipped with modern Android.
+                    Tile("\uD834\uDD22", "Metronome", "Tap tempo & clicks",
                         R.id.action_hub_to_metronome),
                     Tile("🎶", "Tuner", "Check intonation",
                         R.id.action_hub_to_tuner),
