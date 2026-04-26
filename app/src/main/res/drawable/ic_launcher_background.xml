@@ -1,5 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="#1A237E" />
-</shape>
+<!--
+  Adaptive-icon background.  Solid oak base plus a subtle double-ring
+  frame in brass — outer ring sits just inside the canvas edge so it
+  survives the launcher's mask, inner ring tightens the composition.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Full canvas in deep oak -->
+    <path android:fillColor="#2C1810"
+          android:pathData="M0,0 h108 v108 h-108 z" />
+
+    <!-- Outer thin gold ring -->
+    <path android:fillColor="#8A6E2A"
+          android:fillType="evenOdd"
+          android:pathData="M54,54 m-50,0 a50,50 0 1,0 100,0 a50,50 0 1,0 -100,0 Z M54,54 m-49.2,0 a49.2,49.2 0 1,0 98.4,0 a49.2,49.2 0 1,0 -98.4,0 Z" />
+
+    <!-- Inner brass ring -->
+    <path android:fillColor="#D4A42A"
+          android:fillType="evenOdd"
+          android:pathData="M54,54 m-46,0 a46,46 0 1,0 92,0 a46,46 0 1,0 -92,0 Z M54,54 m-45.4,0 a45.4,45.4 0 1,0 90.8,0 a45.4,45.4 0 1,0 -90.8,0 Z" />
+
+</vector>
