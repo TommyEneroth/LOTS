@@ -70,6 +70,11 @@
             app:popUpTo="@id/hubFragment"
             app:launchSingleTop="true" />
         <action
+            android:id="@+id/action_hub_to_vibrato"
+            app:destination="@id/vibratoFragment"
+            app:popUpTo="@id/hubFragment"
+            app:launchSingleTop="true" />
+        <action
             android:id="@+id/action_hub_to_decibel"
             app:destination="@id/decibelMeterFragment"
             app:popUpTo="@id/hubFragment"
@@ -82,6 +87,11 @@
         <action
             android:id="@+id/action_hub_to_settings"
             app:destination="@id/settingsFragment"
+            app:popUpTo="@id/hubFragment"
+            app:launchSingleTop="true" />
+        <action
+            android:id="@+id/action_hub_to_intonation"
+            app:destination="@id/intonationHomeFragment"
             app:popUpTo="@id/hubFragment"
             app:launchSingleTop="true" />
 
@@ -217,5 +227,70 @@
         android:name="com.cellomusic.app.ui.bow.BowAnalyticsFragment"
         android:label="Bow Coach"
         tools:layout="@layout/fragment_bow_analytics" />
+
+    <fragment
+        android:id="@+id/vibratoFragment"
+        android:name="com.cellomusic.app.ui.vibrato.VibratoFragment"
+        android:label="Vibrato Trainer"
+        tools:layout="@layout/fragment_vibrato" />
+
+    <!-- Intonation Review: a 3-screen flow.  Home is the picker + history;
+         Trainer takes a score row id and runs an active take; Summary
+         takes a session UUID and renders a read-only review with PDF
+         export.  Cross-actions: trainer → summary on take end, summary →
+         trainer for "Practice again" with the same scoreId. -->
+    <fragment
+        android:id="@+id/intonationHomeFragment"
+        android:name="com.cellomusic.app.ui.intonation.IntonationHomeFragment"
+        android:label="Intonation Review"
+        tools:layout="@layout/fragment_intonation_home">
+
+        <action
+            android:id="@+id/action_intonation_home_to_trainer"
+            app:destination="@id/intonationTrainerFragment" />
+        <action
+            android:id="@+id/action_intonation_home_to_summary"
+            app:destination="@id/intonationSummaryFragment" />
+
+    </fragment>
+
+    <fragment
+        android:id="@+id/intonationTrainerFragment"
+        android:name="com.cellomusic.app.ui.intonation.IntonationTrainerFragment"
+        android:label="Intonation Trainer"
+        tools:layout="@layout/fragment_intonation_trainer">
+
+        <argument
+            android:name="scoreId"
+            app:argType="long"
+            android:defaultValue="-1L" />
+
+        <action
+            android:id="@+id/action_intonation_trainer_to_summary"
+            app:destination="@id/intonationSummaryFragment"
+            app:popUpTo="@id/intonationHomeFragment"
+            app:launchSingleTop="true" />
+
+    </fragment>
+
+    <fragment
+        android:id="@+id/intonationSummaryFragment"
+        android:name="com.cellomusic.app.ui.intonation.IntonationSummaryFragment"
+        android:label="Intonation Summary"
+        tools:layout="@layout/fragment_intonation_summary">
+
+        <argument
+            android:name="sessionId"
+            app:argType="string"
+            app:nullable="true"
+            android:defaultValue="@null" />
+
+        <action
+            android:id="@+id/action_summary_to_intonation_trainer"
+            app:destination="@id/intonationTrainerFragment"
+            app:popUpTo="@id/intonationHomeFragment"
+            app:launchSingleTop="true" />
+
+    </fragment>
 
 </navigation>

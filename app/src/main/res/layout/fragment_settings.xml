@@ -254,6 +254,256 @@
 
         </LinearLayout>
 
+        <!-- Vibrato Trainer tuning knobs.  Higher analysis rate resolves
+             faster oscillations (up to Nyquist = rate/2) at the cost of
+             CPU; shorter window means snappier feedback but noisier
+             numbers.  Defaults are safe; advanced users can tune here. -->
+        <LinearLayout
+            android:id="@+id/panel_vibrato"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/bg_oak_panel"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="12dp"
+            android:padding="16dp"
+            app:layout_constraintTop_toBottomOf="@id/panel_reminder"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="VIBRATO TRAINER"
+                android:textSize="11sp"
+                android:letterSpacing="0.14"
+                android:textColor="@color/antique_gold_dim"
+                android:fontFamily="serif" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Raise the analysis rate to resolve fast (6 Hz+) oscillations.\nShorten the window for snappier feedback, lengthen it for steadier numbers."
+                android:textSize="12sp"
+                android:textColor="@color/aged_ivory_dim"
+                android:fontFamily="serif" />
+
+            <!-- Analysis rate -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="14dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Analysis rate"
+                    android:textSize="13sp"
+                    android:textColor="@color/aged_ivory"
+                    android:fontFamily="serif" />
+
+                <TextView
+                    android:id="@+id/tv_vibrato_rate_value"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="10 Hz"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/antique_gold"
+                    android:fontFamily="monospace" />
+
+            </LinearLayout>
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/slider_vibrato_rate"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:valueFrom="10"
+                android:valueTo="50"
+                android:value="10"
+                android:stepSize="5"
+                app:thumbColor="@color/antique_gold"
+                app:trackColor="@color/oak_grain" />
+
+            <!-- Window length -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="8dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Window length"
+                    android:textSize="13sp"
+                    android:textColor="@color/aged_ivory"
+                    android:fontFamily="serif" />
+
+                <TextView
+                    android:id="@+id/tv_vibrato_window_value"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="2.0 s"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/antique_gold"
+                    android:fontFamily="monospace" />
+
+            </LinearLayout>
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/slider_vibrato_window"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:valueFrom="1.0"
+                android:valueTo="3.0"
+                android:value="2.0"
+                android:stepSize="0.1"
+                app:thumbColor="@color/antique_gold"
+                app:trackColor="@color/oak_grain" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_vibrato_reset"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:layout_marginTop="10dp"
+                android:text="Reset to defaults"
+                android:textSize="12sp"
+                android:textColor="@color/aged_ivory_dim"
+                app:strokeColor="@color/antique_gold_dim"
+                app:backgroundTint="@color/oak_panel"
+                app:cornerRadius="6dp"
+                style="@style/Widget.Material3.Button.OutlinedButton" />
+
+        </LinearLayout>
+
+        <!-- PDF Export Style.  Changes the look of the generated PDF:
+             ink colour, stroke character, and title typography.  The
+             watermark toggle controls whether the Lord of the Strings
+             logo is drawn faintly behind the score.  Both apply on the
+             NEXT PDF export; already-exported files are unaffected. -->
+        <LinearLayout
+            android:id="@+id/panel_pdf_style"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/bg_oak_panel"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="12dp"
+            android:padding="16dp"
+            app:layout_constraintTop_toBottomOf="@id/panel_vibrato"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="PDF EXPORT"
+                android:textSize="11sp"
+                android:letterSpacing="0.14"
+                android:textColor="@color/antique_gold_dim"
+                android:fontFamily="serif" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Pick the visual style used when you export a score to PDF.\nChanges apply on the next export."
+                android:textSize="12sp"
+                android:textColor="@color/aged_ivory_dim"
+                android:fontFamily="serif" />
+
+            <!-- Style label -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:text="Score style"
+                android:textSize="13sp"
+                android:textColor="@color/aged_ivory"
+                android:fontFamily="serif" />
+
+            <!-- Chip group: one chip per ScorePdfStyle enum entry.
+                 Populated programmatically so the enum stays the single
+                 source of truth.  Single-selection keeps the semantics
+                 clean (there's always exactly one active style). -->
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/chips_pdf_style"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                app:singleSelection="true"
+                app:selectionRequired="true"
+                app:chipSpacingHorizontal="6dp"
+                app:chipSpacingVertical="4dp" />
+
+            <!-- Live description of the currently-selected style -->
+            <TextView
+                android:id="@+id/tv_pdf_style_description"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text=""
+                android:textSize="11sp"
+                android:textColor="@color/aged_ivory_dim"
+                android:fontFamily="serif"
+                android:textStyle="italic" />
+
+            <!-- Watermark toggle -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="14dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Show watermark"
+                        android:textSize="13sp"
+                        android:textColor="@color/aged_ivory"
+                        android:fontFamily="serif" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:text="Faint Lord of the Strings logo behind the score"
+                        android:textSize="11sp"
+                        android:textColor="@color/aged_ivory_dim"
+                        android:fontFamily="serif"
+                        android:textStyle="italic" />
+
+                </LinearLayout>
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switch_pdf_watermark"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    app:thumbTint="@color/antique_gold"
+                    app:trackTint="@color/oak_grain" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
         <!-- Info box -->
         <LinearLayout
             android:id="@+id/panel_info"
@@ -264,7 +514,7 @@
             android:layout_marginHorizontal="16dp"
             android:layout_marginTop="12dp"
             android:padding="14dp"
-            app:layout_constraintTop_toBottomOf="@id/panel_reminder"
+            app:layout_constraintTop_toBottomOf="@id/panel_pdf_style"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent">
 

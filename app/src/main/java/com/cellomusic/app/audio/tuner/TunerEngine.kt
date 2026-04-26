@@ -12,15 +12,28 @@ import kotlin.math.sqrt
 
 /**
  * Captures microphone audio, applies Hann windowing, runs FFT, and feeds the
- * magnitude spectrum into HpsProcessor. Emits PitchResult at ~10 Hz.
+ * magnitude spectrum into HpsProcessor. Emits PitchResult at [analysisRateHz]
+ * per second (default 10).
+ *
+ * The rate is a constructor parameter so individual callers can trade CPU
+ * for temporal resolution.  In particular, the Vibrato Trainer needs 20+ Hz
+ * to cleanly resolve 6 Hz oscillations (Nyquist is 10 Hz there, so at 10 Hz
+ * analysis we're aliasing badly).  The tuner and drone don't need the
+ * extra work and keep the default.
  */
-class TunerEngine {
+class TunerEngine(
+    private val analysisRateHz: Int = DEFAULT_ANALYSIS_RATE_HZ
+) {
 
     companion object {
         const val SAMPLE_RATE = 44100
         const val FFT_SIZE = 8192
-        const val HOP_SIZE = 2048        // 75% overlap
-        const val ANALYSIS_RATE_HZ = 10  // updates per second
+        const val HOP_SIZE = 2048               // 75% overlap
+        const val DEFAULT_ANALYSIS_RATE_HZ = 10 // updates per second
+        // Preserved for external callers that used to reference the old
+        // top-level const.  New code should pass analysisRateHz into the
+        // constructor instead.
+        const val ANALYSIS_RATE_HZ = DEFAULT_ANALYSIS_RATE_HZ
     }
 
     private val hpsProcessor = HpsProcessor(SAMPLE_RATE, FFT_SIZE)
@@ -75,7 +88,7 @@ class TunerEngine {
                 }
 
                 samplesSinceLastEmit += read
-                val samplesPerEmit = SAMPLE_RATE / ANALYSIS_RATE_HZ
+                val samplesPerEmit = SAMPLE_RATE / analysisRateHz
 
                 if (samplesSinceLastEmit >= samplesPerEmit) {
                     samplesSinceLastEmit = 0

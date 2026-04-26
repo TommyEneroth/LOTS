@@ -80,7 +80,9 @@ class HubFragment : Fragment() {
                     Tile("🎶", "Tuner", "Check intonation",
                         R.id.action_hub_to_tuner),
                     Tile("🎚\uFE0F", "Drone", "Sustained reference pitch",
-                        R.id.action_hub_to_drone)
+                        R.id.action_hub_to_drone),
+                    Tile("📊", "dB Meter", "Monitor practice volume",
+                        R.id.action_hub_to_decibel)
                 )
             ),
             Section(
@@ -88,8 +90,10 @@ class HubFragment : Fragment() {
                 tiles = listOf(
                     Tile("🎻", "Bow Coach", "Live bow-pressure feedback",
                         R.id.action_hub_to_bow_coach),
-                    Tile("📊", "dB Meter", "Monitor practice volume",
-                        R.id.action_hub_to_decibel)
+                    Tile("〰\uFE0F", "Vibrato Trainer", "Beginner pulse & width drills",
+                        R.id.action_hub_to_vibrato),
+                    Tile("🎯", "Intonation Review", "Score-aligned tuning feedback",
+                        R.id.action_hub_to_intonation)
                 )
             ),
             Section(

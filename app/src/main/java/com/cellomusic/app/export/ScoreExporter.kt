@@ -47,10 +47,22 @@ class ScoreExporter(private val context: Context) {
 
     // ── PDF ──────────────────────────────────────────────────────────────────
 
-    suspend fun exportPdf(score: Score, showFingerings: Boolean = false): Intent =
+    /**
+     * Export the score to a PDF.  Visual style and watermark visibility
+     * come from [PdfExportPrefs] by default, so the user can change the
+     * look from Settings without any code change here.  Call sites can
+     * still override either knob — useful for future "Print Preview"-
+     * style flows that want to show a specific variant ad-hoc.
+     */
+    suspend fun exportPdf(
+        score: Score,
+        showFingerings: Boolean = false,
+        style: ScorePdfStyle = PdfExportPrefs.getStyle(context),
+        showWatermark: Boolean = PdfExportPrefs.isWatermarkEnabled(context),
+    ): Intent =
         withContext(Dispatchers.IO) {
             val file = exportFile(score.title, "pdf")
-            buildScorePdf(score, file, showFingerings)
+            buildScorePdf(score, file, showFingerings, style, showWatermark)
             shareIntent(file, "application/pdf", "Export PDF")
         }
 
@@ -218,24 +230,36 @@ class ScoreExporter(private val context: Context) {
     // (weight 0.5 each) get ~16 notes per line which is comfortably readable.
     private val MAX_WEIGHT_PER_SYSTEM = 8f
 
-    private fun buildScorePdf(score: Score, outFile: File, showFingerings: Boolean) {
+    private fun buildScorePdf(
+        score: Score,
+        outFile: File,
+        showFingerings: Boolean,
+        pdfStyle: ScorePdfStyle,
+        showWatermark: Boolean,
+    ) {
         val doc = PdfDocument()
         val measures = score.parts.firstOrNull()?.measures ?: return
 
-        // Load watermark from bundled drawable
-        val watermark: Bitmap = BitmapFactory.decodeResource(context.resources, R.drawable.watermark_logo)
+        // Build the full paint palette for this style up-front.  Every
+        // paint below is sourced from `kit` — the only place style
+        // decisions live is [ScorePdfPaintKit].
+        //
+        // Parameter is named `pdfStyle` rather than `style` to avoid any
+        // shadowing drama inside nested `Paint().apply { style = … }`
+        // blocks further down (Paint has a mutable `style` property).
+        val kit = ScorePdfPaintKit.forStyle(pdfStyle)
 
-        // ── Paints ────────────────────────────────────────────────────────────
-        val staffPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.BLACK; strokeWidth = 0.65f; style = Paint.Style.STROKE
-        }
-        val notePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.BLACK; style = Paint.Style.FILL
-        }
-        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.BLACK; textSize = SP * 1.1f
-        }
-        val thickBarPaint = Paint(staffPaint).apply { strokeWidth = 2.5f }
+        // Watermark bitmap — only load it when we'll actually use it.
+        // Saves a drawable decode + a recycle() call in the "clean" case.
+        val watermark: Bitmap? = if (showWatermark) {
+            BitmapFactory.decodeResource(context.resources, R.drawable.watermark_logo)
+        } else null
+
+        // Convenient aliases for the hot-path helpers below.
+        val staffPaint     = kit.staffPaint
+        val notePaint      = kit.notePaint
+        val textPaint      = kit.textPaint
+        val thickBarPaint  = kit.thickBarPaint
 
         // ── Page helpers ──────────────────────────────────────────────────────
         var pageNum = 1
@@ -245,27 +269,36 @@ class ScoreExporter(private val context: Context) {
             val pg   = doc.startPage(info)
             val cv   = pg.canvas
 
-            // Watermark — centered, subtle so music is always legible
-            val wmPaint = Paint().apply { alpha = 45 }   // ~18% opacity — subtle with transparent bg
-            val scale = minOf(PAGE_W / watermark.width.toFloat(), PAGE_H / watermark.height.toFloat()) * 0.75f
-            val wmW = watermark.width * scale; val wmH = watermark.height * scale
-            val wmX = (PAGE_W - wmW) / 2f; val wmY = (PAGE_H - wmH) / 2f
-            cv.drawBitmap(watermark, null, RectF(wmX, wmY, wmX + wmW, wmY + wmH), wmPaint)
+            // Page tint (only used by the Parchment style right now).
+            // Painted first so watermark + content sit on top of it.
+            kit.pageBackgroundColor?.let { bg ->
+                val bgPaint = Paint().apply { color = bg; style = Paint.Style.FILL }
+                cv.drawRect(0f, 0f, PAGE_W.toFloat(), PAGE_H.toFloat(), bgPaint)
+            }
+
+            // Watermark — centered, subtle so music is always legible.
+            // Alpha is style-dependent (cream paper wants a fainter mark).
+            if (watermark != null) {
+                val wmPaint = Paint().apply { alpha = kit.watermarkAlpha }
+                val scale = minOf(
+                    PAGE_W / watermark.width.toFloat(),
+                    PAGE_H / watermark.height.toFloat()
+                ) * 0.75f
+                val wmW = watermark.width * scale; val wmH = watermark.height * scale
+                val wmX = (PAGE_W - wmW) / 2f; val wmY = (PAGE_H - wmH) / 2f
+                cv.drawBitmap(watermark, null, RectF(wmX, wmY, wmX + wmW, wmY + wmH), wmPaint)
+            }
             return pg to cv
         }
 
         fun finishPage(page: PdfDocument.Page, canvas: Canvas) {
             // Footer: page number and app name
-            val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.GRAY; textSize = 7f; textAlign = Paint.Align.CENTER
-            }
             canvas.drawText(
                 "Lord of the Strings  •  Page $pageNum",
-                PAGE_W / 2f, PAGE_H - 14f, footerPaint
+                PAGE_W / 2f, PAGE_H - 14f, kit.footerPaint
             )
-            // Thin footer rule
-            val rulePaint = Paint(staffPaint).apply { strokeWidth = 0.4f; color = Color.LTGRAY }
-            canvas.drawLine(MARGIN_L, PAGE_H - 22f, PAGE_W - MARGIN_R, PAGE_H - 22f, rulePaint)
+            // Thin footer rule (styles that don't want one use a transparent paint).
+            canvas.drawLine(MARGIN_L, PAGE_H - 22f, PAGE_W - MARGIN_R, PAGE_H - 22f, kit.footerRulePaint)
             doc.finishPage(page)
         }
 
@@ -273,33 +306,19 @@ class ScoreExporter(private val context: Context) {
         var (page, canvas) = startPage()
 
         // Title
-        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.BLACK; textSize = 24f; isFakeBoldText = true
-            textAlign = Paint.Align.CENTER
-        }
-        canvas.drawText(score.title, PAGE_W / 2f, 50f, titlePaint)
+        canvas.drawText(score.title, PAGE_W / 2f, 50f, kit.titlePaint)
 
         // Composer (right-aligned at same baseline)
         score.composer?.let {
-            val cPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.DKGRAY; textSize = 11f
-                typeface = Typeface.create(Typeface.SERIF, Typeface.ITALIC)
-                textAlign = Paint.Align.RIGHT
-            }
-            canvas.drawText(it, PAGE_W - MARGIN_R, 50f, cPaint)
+            canvas.drawText(it, PAGE_W - MARGIN_R, 50f, kit.composerPaint)
         }
 
         // Instrument (left-aligned)
-        val instPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.DKGRAY; textSize = 10f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.ITALIC)
-            textAlign = Paint.Align.LEFT
-        }
-        canvas.drawText("Cello", MARGIN_L, 66f, instPaint)
+        canvas.drawText("Cello", MARGIN_L, 66f, kit.instPaint)
 
-        // Decorative rule under header
-        val rulePaint = Paint(staffPaint).apply { strokeWidth = 0.8f }
-        canvas.drawLine(MARGIN_L, 74f, PAGE_W - MARGIN_R, 74f, rulePaint)
+        // Decorative rule under header — minimalist uses a transparent
+        // paint here so nothing actually prints.
+        canvas.drawLine(MARGIN_L, 74f, PAGE_W - MARGIN_R, 74f, kit.headerRulePaint)
 
         var sysY     = 90f
         var mIdx     = 0
@@ -354,27 +373,26 @@ class ScoreExporter(private val context: Context) {
                 ClefType.TENOR  -> "\uD834\uDD21"
                 else            -> "\uD834\uDD22"   // bass
             }
-            val clefPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.BLACK; textSize = SP * 4.4f; textAlign = Paint.Align.LEFT
-            }
             val clefBaseline = sysY + SP * (if (activeClef == ClefType.TREBLE) 5.5f else 3.5f)
-            canvas.drawText(clefChar, MARGIN_L + 1f, clefBaseline, clefPaint)
+            // Sketchy Pen uses a "traced twice" clef to sell the hand-drawn
+            // look, since pathEffect can't touch glyph rasterization.
+            if (kit.isHandDrawn) {
+                ScorePdfHandDrawn.clef(canvas, clefChar, MARGIN_L + 1f, clefBaseline, kit.clefPaint)
+            } else {
+                canvas.drawText(clefChar, MARGIN_L + 1f, clefBaseline, kit.clefPaint)
+            }
             var contentX = MARGIN_L + SP * 3.8f
 
             // ── Key signature ──────────────────────────────────────────────
             if (activeKey.fifths != 0) {
-                contentX = drawPdfKeySignature(canvas, activeKey, activeClef, contentX, sysY, staffPaint)
+                contentX = drawPdfKeySignature(canvas, activeKey, activeClef, contentX, sysY, kit)
             }
 
             // ── Time signature (first system or when changed) ──────────────
             if (mIdx == 0 || activeTime != prevTime) {
-                val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.BLACK; textSize = SP * 2.3f
-                    isFakeBoldText = true; textAlign = Paint.Align.CENTER
-                }
                 val tcx = contentX + SP * 1.3f
-                canvas.drawText(activeTime.numerator.toString(),   tcx, sysY + SP * 1.8f, timePaint)
-                canvas.drawText(activeTime.denominator.toString(), tcx, sysY + SP * 3.8f, timePaint)
+                canvas.drawText(activeTime.numerator.toString(),   tcx, sysY + SP * 1.8f, kit.timePaint)
+                canvas.drawText(activeTime.denominator.toString(), tcx, sysY + SP * 3.8f, kit.timePaint)
                 contentX += SP * 2.8f
             }
 
@@ -403,18 +421,12 @@ class ScoreExporter(private val context: Context) {
 
                 // Measure number (small, above, grey) — skip measure 1
                 if (measure.number > 1) {
-                    val mnPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.GRAY; textSize = 7f; textAlign = Paint.Align.LEFT
-                    }
-                    canvas.drawText(measure.number.toString(), mLeft + 1f, sysY - 3f, mnPaint)
+                    canvas.drawText(measure.number.toString(), mLeft + 1f, sysY - 3f, kit.measureNumberPaint)
                 }
 
                 // Tempo mark
                 measure.tempo?.let { tm ->
-                    val tPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        color = Color.BLACK; textSize = 7.5f; textAlign = Paint.Align.LEFT
-                    }
-                    canvas.drawText("♩=${tm.bpm}", mLeft + 2f, sysY - 10f, tPaint)
+                    canvas.drawText("♩=${tm.bpm}", mLeft + 2f, sysY - 10f, kit.tempoPaint)
                 }
 
                 // Elements — duration-proportional spacing within the measure
@@ -434,8 +446,8 @@ class ScoreExporter(private val context: Context) {
                         val nx = elX + slotW / 2f
                         when (elem) {
                             is Note -> drawPdfNote(canvas, elem, nx, sysY, activeClef,
-                                showFingerings, staffPaint, notePaint, textPaint)
-                            is Rest -> drawPdfRest(canvas, elem, nx, sysY, staffPaint, notePaint)
+                                showFingerings, kit)
+                            is Rest -> drawPdfRest(canvas, elem, nx, sysY, kit)
                             else    -> {}
                         }
                         elX += slotW
@@ -452,7 +464,7 @@ class ScoreExporter(private val context: Context) {
         finishPage(page, canvas)
         FileOutputStream(outFile).use { doc.writeTo(it) }
         doc.close()
-        watermark.recycle()
+        watermark?.recycle()
     }
 
     // ── PDF note drawing ──────────────────────────────────────────────────────
@@ -461,17 +473,25 @@ class ScoreExporter(private val context: Context) {
         canvas: Canvas, note: Note,
         nx: Float, staffTop: Float,
         clef: ClefType, showFingerings: Boolean,
-        staffPaint: Paint, notePaint: Paint, textPaint: Paint
+        kit: ScorePdfPaintKit,
     ) {
+        val staffPaint = kit.staffPaint
+        val notePaint  = kit.notePaint
+        val textPaint  = kit.textPaint
         val ny  = pitchToY(note.pitch, staffTop, clef)
         // Stem up when note is below the middle of the staff
         val stemUp = ny > staffTop + SP * 2f
 
-        // Ledger lines above staff
+        // Ledger lines above staff — use curved pen-stroke arcs for the
+        // Sketchy Pen style, plain rulings for every other style.
         if (ny < staffTop - SP * 0.5f) {
             var ly = staffTop - SP
             while (ly >= ny - SP * 0.5f) {
-                canvas.drawLine(nx - SP * 0.9f, ly, nx + SP * 0.9f, ly, staffPaint)
+                if (kit.isHandDrawn) {
+                    ScorePdfHandDrawn.ledgerLine(canvas, nx - SP * 0.9f, nx + SP * 0.9f, ly, staffPaint)
+                } else {
+                    canvas.drawLine(nx - SP * 0.9f, ly, nx + SP * 0.9f, ly, staffPaint)
+                }
                 ly -= SP
             }
         }
@@ -479,7 +499,11 @@ class ScoreExporter(private val context: Context) {
         if (ny > staffTop + SP * 4f + SP * 0.5f) {
             var ly = staffTop + SP * 5f
             while (ly <= ny + SP * 0.5f) {
-                canvas.drawLine(nx - SP * 0.9f, ly, nx + SP * 0.9f, ly, staffPaint)
+                if (kit.isHandDrawn) {
+                    ScorePdfHandDrawn.ledgerLine(canvas, nx - SP * 0.9f, nx + SP * 0.9f, ly, staffPaint)
+                } else {
+                    canvas.drawLine(nx - SP * 0.9f, ly, nx + SP * 0.9f, ly, staffPaint)
+                }
                 ly += SP
             }
         }
@@ -498,17 +522,34 @@ class ScoreExporter(private val context: Context) {
             canvas.drawText(accStr, nx - SP * 0.6f, ny + SP * 0.45f, accPaint)
         }
 
-        // Notehead
+        // Notehead — Sketchy Pen uses bezier tilted ovals via
+        // [ScorePdfHandDrawn.notehead]; all other styles use the engraved
+        // primitive (canvas.drawOval).  Whole/half are STROKE variants
+        // derived from staffPaint; filled notes use notePaint directly.
         when (note.duration.type) {
             DurationType.WHOLE -> {
                 val op = Paint(staffPaint).apply { strokeWidth = 1.3f }
-                canvas.drawOval(nx - SP * 0.72f, ny - SP * 0.33f, nx + SP * 0.72f, ny + SP * 0.33f, op)
+                if (kit.isHandDrawn) {
+                    ScorePdfHandDrawn.notehead(canvas, nx, ny, SP * 0.72f, SP * 0.33f, op)
+                } else {
+                    canvas.drawOval(nx - SP * 0.72f, ny - SP * 0.33f, nx + SP * 0.72f, ny + SP * 0.33f, op)
+                }
             }
             DurationType.HALF -> {
                 val op = Paint(staffPaint).apply { strokeWidth = 1.3f }
-                canvas.drawOval(nx - SP * 0.55f, ny - SP * 0.33f, nx + SP * 0.55f, ny + SP * 0.33f, op)
+                if (kit.isHandDrawn) {
+                    ScorePdfHandDrawn.notehead(canvas, nx, ny, SP * 0.55f, SP * 0.33f, op)
+                } else {
+                    canvas.drawOval(nx - SP * 0.55f, ny - SP * 0.33f, nx + SP * 0.55f, ny + SP * 0.33f, op)
+                }
             }
-            else -> canvas.drawOval(nx - SP * 0.55f, ny - SP * 0.33f, nx + SP * 0.55f, ny + SP * 0.33f, notePaint)
+            else -> {
+                if (kit.isHandDrawn) {
+                    ScorePdfHandDrawn.notehead(canvas, nx, ny, SP * 0.55f, SP * 0.33f, notePaint)
+                } else {
+                    canvas.drawOval(nx - SP * 0.55f, ny - SP * 0.33f, nx + SP * 0.55f, ny + SP * 0.33f, notePaint)
+                }
+            }
         }
 
         // Augmentation dot
@@ -517,18 +558,28 @@ class ScoreExporter(private val context: Context) {
             canvas.drawCircle(nx + SP * 0.82f, dotY, SP * 0.13f, notePaint)
         }
 
-        // Stem and flag (whole notes have neither)
+        // Stem and flag (whole notes have neither).  Sketchy Pen stems
+        // use a quadratic bezier with a tiny lateral bow — captures how
+        // a real pen stroke curves when drawn top-to-bottom.
         if (note.duration.type != DurationType.WHOLE) {
             val stemLen = SP * 3.5f
             if (stemUp) {
                 val sx = nx + SP * 0.52f
                 val sy = ny - stemLen
-                canvas.drawLine(sx, ny, sx, sy, staffPaint)
+                if (kit.isHandDrawn) {
+                    ScorePdfHandDrawn.stem(canvas, sx, ny, sy, staffPaint)
+                } else {
+                    canvas.drawLine(sx, ny, sx, sy, staffPaint)
+                }
                 drawFlag(canvas, note.duration.type, sx, sy, stemDown = false, staffPaint)
             } else {
                 val sx = nx - SP * 0.52f
                 val sy = ny + stemLen
-                canvas.drawLine(sx, ny, sx, sy, staffPaint)
+                if (kit.isHandDrawn) {
+                    ScorePdfHandDrawn.stem(canvas, sx, ny, sy, staffPaint)
+                } else {
+                    canvas.drawLine(sx, ny, sx, sy, staffPaint)
+                }
                 drawFlag(canvas, note.duration.type, sx, sy, stemDown = true, staffPaint)
             }
         }
@@ -577,8 +628,10 @@ class ScoreExporter(private val context: Context) {
 
     private fun drawPdfRest(
         canvas: Canvas, rest: Rest, nx: Float, staffTop: Float,
-        staffPaint: Paint, notePaint: Paint
+        kit: ScorePdfPaintKit,
     ) {
+        val staffPaint = kit.staffPaint
+        val notePaint  = kit.notePaint
         val mid = staffTop + SP * 2f
         when (rest.duration.type) {
             DurationType.WHOLE -> {
@@ -592,12 +645,18 @@ class ScoreExporter(private val context: Context) {
                 canvas.drawRect(nx - SP * 0.72f, ry - SP * 0.45f, nx + SP * 0.72f, ry, notePaint)
             }
             DurationType.QUARTER -> {
-                // Simplified quarter rest (zigzag)
+                // Simplified quarter rest (zigzag).  Sketchy Pen draws
+                // it as a single continuous Path so the pathEffect flows
+                // across the vertices instead of restarting each segment.
                 val rp = Paint(staffPaint).apply { strokeWidth = 1.2f }
-                canvas.drawLine(nx + SP * 0.3f, mid - SP * 1.2f, nx - SP * 0.2f, mid - SP * 0.5f, rp)
-                canvas.drawLine(nx - SP * 0.2f, mid - SP * 0.5f, nx + SP * 0.35f, mid, rp)
-                canvas.drawLine(nx + SP * 0.35f, mid, nx - SP * 0.1f, mid + SP * 0.6f, rp)
-                canvas.drawLine(nx - SP * 0.1f, mid + SP * 0.6f, nx + SP * 0.2f, mid + SP * 1.1f, rp)
+                if (kit.isHandDrawn) {
+                    ScorePdfHandDrawn.quarterRest(canvas, nx, staffTop, SP, rp)
+                } else {
+                    canvas.drawLine(nx + SP * 0.3f, mid - SP * 1.2f, nx - SP * 0.2f, mid - SP * 0.5f, rp)
+                    canvas.drawLine(nx - SP * 0.2f, mid - SP * 0.5f, nx + SP * 0.35f, mid, rp)
+                    canvas.drawLine(nx + SP * 0.35f, mid, nx - SP * 0.1f, mid + SP * 0.6f, rp)
+                    canvas.drawLine(nx - SP * 0.1f, mid + SP * 0.6f, nx + SP * 0.2f, mid + SP * 1.1f, rp)
+                }
             }
             DurationType.EIGHTH -> {
                 canvas.drawCircle(nx, mid + SP * 0.4f, SP * 0.22f, notePaint)
@@ -619,10 +678,12 @@ class ScoreExporter(private val context: Context) {
 
     private fun drawPdfKeySignature(
         canvas: Canvas, key: KeySignature, clef: ClefType,
-        startX: Float, staffTop: Float, staffPaint: Paint
+        startX: Float, staffTop: Float, kit: ScorePdfPaintKit,
     ): Float {
-        val accPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.BLACK; textSize = SP * 1.6f; textAlign = Paint.Align.LEFT
+        // Accidental paint inherits the style's ink colour + pathEffect
+        // (e.g. sketchy jitter) by copying from textPaint, then resizes.
+        val accPaint = Paint(kit.textPaint).apply {
+            textSize = SP * 1.6f; textAlign = Paint.Align.LEFT
         }
         var cx = startX
         if (key.fifths > 0) {

@@ -9,9 +9,13 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import com.cellomusic.app.audio.vibrato.VibratoPrefs
 import com.cellomusic.app.databinding.FragmentSettingsBinding
+import com.cellomusic.app.export.PdfExportPrefs
+import com.cellomusic.app.export.ScorePdfStyle
 import com.cellomusic.app.notification.PracticeReminderScheduler
 import com.cellomusic.app.omr.OmrServerClient
+import com.google.android.material.chip.Chip
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -77,6 +81,103 @@ class SettingsFragment : Fragment() {
 
         // ── Practice Reminders ───────────────────────────────────────────────
         setupReminderControls()
+
+        // ── Vibrato Trainer knobs ────────────────────────────────────────────
+        setupVibratoControls()
+
+        // ── PDF Export style + watermark ─────────────────────────────────────
+        setupPdfExportControls()
+    }
+
+    /**
+     * Populates the PDF Export panel from [ScorePdfStyle] (one chip per
+     * enum entry, single-selection) and wires the watermark switch to
+     * [PdfExportPrefs].  Values take effect on the next PDF export — we
+     * don't try to re-render anything already open.
+     *
+     * The chips are built programmatically so adding a new style only
+     * requires a new enum entry + a PaintKit factory; no XML changes.
+     */
+    private fun setupPdfExportControls() {
+        val ctx = requireContext()
+
+        val current = PdfExportPrefs.getStyle(ctx)
+        binding.tvPdfStyleDescription.text = current.description
+
+        binding.chipsPdfStyle.removeAllViews()
+        for (style in ScorePdfStyle.values()) {
+            val chip = Chip(ctx).apply {
+                text = style.displayName
+                isCheckable = true
+                isChecked = (style == current)
+                // Tag stores the enum name so we don't capture the loop
+                // variable in the click listener (mirrors VibratoFragment's
+                // chip pattern for consistency).
+                tag = style.name
+            }
+            chip.setOnClickListener {
+                val picked = ScorePdfStyle.fromKey(chip.tag as? String)
+                PdfExportPrefs.setStyle(ctx, picked)
+                binding.tvPdfStyleDescription.text = picked.description
+            }
+            binding.chipsPdfStyle.addView(chip)
+        }
+
+        binding.switchPdfWatermark.isChecked = PdfExportPrefs.isWatermarkEnabled(ctx)
+        binding.switchPdfWatermark.setOnCheckedChangeListener { _, checked ->
+            PdfExportPrefs.setWatermarkEnabled(ctx, checked)
+        }
+    }
+
+    /**
+     * Two sliders: analysis rate (Hz) and analyzer window (seconds).
+     * Live-updates the label on change, writes to [VibratoPrefs] on stop
+     * (so we don't spam SharedPreferences mid-drag).  The values take
+     * effect the next time the trainer's Start button is pressed.
+     */
+    private fun setupVibratoControls() {
+        val ctx = requireContext()
+
+        val rateHz = VibratoPrefs.getAnalysisRateHz(ctx)
+        val windowSec = VibratoPrefs.getWindowSec(ctx)
+
+        binding.sliderVibratoRate.value = rateHz.toFloat()
+        binding.tvVibratoRateValue.text = "$rateHz Hz"
+        binding.sliderVibratoWindow.value = windowSec
+        binding.tvVibratoWindowValue.text = "%.1f s".format(windowSec)
+
+        binding.sliderVibratoRate.addOnChangeListener { _, value, _ ->
+            binding.tvVibratoRateValue.text = "${value.toInt()} Hz"
+        }
+        binding.sliderVibratoRate.addOnSliderTouchListener(
+            object : com.google.android.material.slider.Slider.OnSliderTouchListener {
+                override fun onStartTrackingTouch(slider: com.google.android.material.slider.Slider) = Unit
+                override fun onStopTrackingTouch(slider: com.google.android.material.slider.Slider) {
+                    VibratoPrefs.setAnalysisRateHz(ctx, slider.value.toInt())
+                }
+            }
+        )
+
+        binding.sliderVibratoWindow.addOnChangeListener { _, value, _ ->
+            binding.tvVibratoWindowValue.text = "%.1f s".format(value)
+        }
+        binding.sliderVibratoWindow.addOnSliderTouchListener(
+            object : com.google.android.material.slider.Slider.OnSliderTouchListener {
+                override fun onStartTrackingTouch(slider: com.google.android.material.slider.Slider) = Unit
+                override fun onStopTrackingTouch(slider: com.google.android.material.slider.Slider) {
+                    VibratoPrefs.setWindowSec(ctx, slider.value)
+                }
+            }
+        )
+
+        binding.btnVibratoReset.setOnClickListener {
+            VibratoPrefs.setAnalysisRateHz(ctx, VibratoPrefs.DEFAULT_RATE_HZ)
+            VibratoPrefs.setWindowSec(ctx, VibratoPrefs.DEFAULT_WINDOW_SEC)
+            binding.sliderVibratoRate.value = VibratoPrefs.DEFAULT_RATE_HZ.toFloat()
+            binding.sliderVibratoWindow.value = VibratoPrefs.DEFAULT_WINDOW_SEC
+            binding.tvVibratoRateValue.text = "${VibratoPrefs.DEFAULT_RATE_HZ} Hz"
+            binding.tvVibratoWindowValue.text = "%.1f s".format(VibratoPrefs.DEFAULT_WINDOW_SEC)
+        }
     }
 
     private fun setupReminderControls() {
