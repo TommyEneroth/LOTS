@@ -1,0 +1,288 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/background"
+    android:fillViewport="true">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingBottom="32dp">
+
+        <View
+            android:id="@+id/banner_top"
+            android:layout_width="0dp"
+            android:layout_height="3dp"
+            android:background="@color/antique_gold"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"/>
+
+        <TextView
+            android:id="@+id/tv_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="✦  LONG-TONE DRILL  ✦"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.06"
+            android:textColor="@color/antique_gold"
+            android:fontFamily="serif"
+            android:paddingTop="20dp"
+            app:layout_constraintTop_toBottomOf="@id/banner_top"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"/>
+
+        <TextView
+            android:id="@+id/tv_subtitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:text="Pick a string, dynamic and stroke length. The trainer paces you, grades each stroke."
+            android:textSize="11sp"
+            android:textColor="@color/aged_ivory_dim"
+            android:fontFamily="serif"
+            android:gravity="center"
+            android:paddingHorizontal="24dp"
+            android:layout_marginTop="4dp"
+            app:layout_constraintTop_toBottomOf="@id/tv_title"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"/>
+
+        <View
+            android:id="@+id/divider1"
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_marginHorizontal="40dp"
+            android:layout_marginTop="12dp"
+            android:background="@color/antique_gold_dim"
+            app:layout_constraintTop_toBottomOf="@id/tv_subtitle"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"/>
+
+        <!-- Drill picker — string + dynamic + length.  All chip groups
+             single-select; values are read on Start. -->
+        <LinearLayout
+            android:id="@+id/panel_picker"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/bg_oak_panel"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="14dp"
+            android:padding="12dp"
+            app:layout_constraintTop_toBottomOf="@id/divider1"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="STRING"
+                android:textSize="10sp"
+                android:letterSpacing="0.14"
+                android:textColor="@color/antique_gold_dim"
+                android:fontFamily="serif"/>
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/chips_string"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                app:singleSelection="true"
+                app:selectionRequired="true"/>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="DYNAMIC"
+                android:textSize="10sp"
+                android:letterSpacing="0.14"
+                android:textColor="@color/antique_gold_dim"
+                android:fontFamily="serif"
+                android:layout_marginTop="10dp"/>
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/chips_dynamic"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                app:singleSelection="true"
+                app:selectionRequired="true"/>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="STROKE LENGTH"
+                android:textSize="10sp"
+                android:letterSpacing="0.14"
+                android:textColor="@color/antique_gold_dim"
+                android:fontFamily="serif"
+                android:layout_marginTop="10dp"/>
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/chips_length"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                app:singleSelection="true"
+                app:selectionRequired="true"/>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="STROKES"
+                android:textSize="10sp"
+                android:letterSpacing="0.14"
+                android:textColor="@color/antique_gold_dim"
+                android:fontFamily="serif"
+                android:layout_marginTop="10dp"/>
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/chips_count"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                app:singleSelection="true"
+                app:selectionRequired="true"/>
+
+        </LinearLayout>
+
+        <!-- Pacing block — big direction glyph + count-in number + progress bar. -->
+        <LinearLayout
+            android:id="@+id/panel_pacing"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:background="@drawable/bg_oak_panel"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="12dp"
+            android:padding="14dp"
+            app:layout_constraintTop_toBottomOf="@id/panel_picker"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent">
+
+            <TextView
+                android:id="@+id/tv_direction"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textSize="40sp"
+                android:textColor="@color/antique_gold"
+                android:fontFamily="serif"/>
+
+            <TextView
+                android:id="@+id/tv_pacing_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Pick a drill and tap Start"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:textColor="@color/aged_ivory"
+                android:fontFamily="serif"
+                android:layout_marginTop="4dp"/>
+
+            <ProgressBar
+                android:id="@+id/progress_stroke"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="6dp"
+                android:max="1000"
+                android:progress="0"
+                android:layout_marginTop="10dp"/>
+
+            <TextView
+                android:id="@+id/tv_clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="0.0 / 0.0 s"
+                android:textSize="11sp"
+                android:textColor="@color/antique_gold_dim"
+                android:fontFamily="serif"
+                android:layout_marginTop="4dp"/>
+
+        </LinearLayout>
+
+        <!-- Live history strip — same view as the free-play screen. -->
+        <LinearLayout
+            android:id="@+id/panel_history"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/bg_oak_panel"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="12dp"
+            android:padding="12dp"
+            app:layout_constraintTop_toBottomOf="@id/panel_pacing"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="LIVE TONE"
+                android:textSize="11sp"
+                android:letterSpacing="0.14"
+                android:textColor="@color/antique_gold_dim"
+                android:fontFamily="serif"/>
+
+            <com.cellomusic.app.ui.bow.view.BowHistoryView
+                android:id="@+id/bow_history"
+                android:layout_width="match_parent"
+                android:layout_height="140dp"
+                android:layout_marginTop="6dp"/>
+
+        </LinearLayout>
+
+        <!-- Stroke rail — chips fill in left-to-right, coloured by rating. -->
+        <HorizontalScrollView
+            android:id="@+id/scroll_strokes"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:scrollbars="none"
+            android:fillViewport="false"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="10dp"
+            app:layout_constraintTop_toBottomOf="@id/panel_history"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent">
+
+            <LinearLayout
+                android:id="@+id/strokes_rail"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:padding="4dp"/>
+
+        </HorizontalScrollView>
+
+        <!-- Start / Stop button -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_start_stop"
+            android:layout_width="200dp"
+            android:layout_height="52dp"
+            android:text="▶  Start"
+            android:textColor="@color/oak_deep"
+            android:textStyle="bold"
+            android:textSize="15sp"
+            android:layout_marginTop="20dp"
+            app:backgroundTint="@color/antique_gold"
+            app:cornerRadius="6dp"
+            app:layout_constraintTop_toBottomOf="@id/scroll_strokes"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"/>
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="3dp"
+            android:layout_marginTop="22dp"
+            android:background="@color/antique_gold"
+            app:layout_constraintTop_toBottomOf="@id/btn_start_stop"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"/>
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</ScrollView>

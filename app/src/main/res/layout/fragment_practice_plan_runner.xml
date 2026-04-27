@@ -91,6 +91,27 @@
             android:gravity="center"
             android:paddingBottom="12dp" />
 
+        <!-- Tool / coach launcher.  Shown when the active block carries
+             a BlockTool — taps navigate to the matching fragment.  The
+             runner's clock keeps ticking via its ViewModel so the round
+             trip doesn't lose practice time. -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_open_tool"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_gravity="center"
+            android:text="◆  Open Tool"
+            android:textSize="12sp"
+            android:textColor="@color/aged_ivory"
+            android:textAllCaps="false"
+            android:visibility="gone"
+            app:cornerRadius="6dp"
+            app:strokeColor="@color/antique_gold_dim"
+            app:strokeWidth="1dp"
+            app:backgroundTint="@color/oak_panel"
+            android:layout_marginBottom="8dp"
+            style="@style/Widget.Material3.Button.OutlinedButton" />
+
         <!-- Big timer display (MM:SS / target) -->
         <TextView
             android:id="@+id/tv_timer"

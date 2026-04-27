@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Metronome — classic pyramid with a swinging pendulum + weight. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24"
+    android:tint="@color/antique_gold">
+
+    <!-- Pyramid body -->
+    <path android:fillColor="@android:color/transparent"
+          android:strokeColor="#FFFFFFFF" android:strokeWidth="1.4"
+          android:strokeLineJoin="round"
+          android:pathData="M8,21 L16,21 L14,4 L10,4 Z" />
+    <!-- Pendulum (slightly off-centre — frozen mid-swing) -->
+    <path android:fillColor="@android:color/transparent"
+          android:strokeColor="#FFFFFFFF" android:strokeWidth="1.2"
+          android:strokeLineCap="round"
+          android:pathData="M12,20 L9.5,5" />
+    <!-- Weight (tiny rectangle on the pendulum) -->
+    <path android:fillColor="#FFFFFFFF"
+          android:pathData="M9.6,11 h2 v1.4 h-2 z" />
+</vector>

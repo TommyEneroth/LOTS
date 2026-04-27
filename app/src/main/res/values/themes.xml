@@ -45,4 +45,15 @@
         <item name="backgroundTint">@color/antique_gold</item>
         <item name="cornerRadius">8dp</item>
     </style>
+
+    <!-- One row in the Bow Coach summary's "Strokes by band" stack.
+         A short single-line band header used in fragment_bow_drill_summary.xml. -->
+    <style name="BowBandRow" parent="@android:style/Widget.TextView">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">4dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/aged_ivory</item>
+        <item name="android:fontFamily">serif</item>
+    </style>
 </resources>

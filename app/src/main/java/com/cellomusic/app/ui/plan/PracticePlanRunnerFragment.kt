@@ -15,6 +15,7 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import com.cellomusic.app.R
+import com.cellomusic.app.domain.plan.BlockTool
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
@@ -45,6 +46,7 @@ class PracticePlanRunnerFragment : Fragment() {
     private lateinit var btnPlay: MaterialButton
     private lateinit var btnNext: MaterialButton
     private lateinit var btnFinish: MaterialButton
+    private lateinit var btnOpenTool: MaterialButton
     private lateinit var summaryCard: LinearLayout
     private lateinit var tvSummaryBody: TextView
     private lateinit var btnSummaryDone: MaterialButton
@@ -75,6 +77,7 @@ class PracticePlanRunnerFragment : Fragment() {
         btnPlay = view.findViewById(R.id.btn_play_pause)
         btnNext = view.findViewById(R.id.btn_next_block)
         btnFinish = view.findViewById(R.id.btn_finish_plan)
+        btnOpenTool = view.findViewById(R.id.btn_open_tool)
         summaryCard = view.findViewById(R.id.summary_card)
         tvSummaryBody = view.findViewById(R.id.tv_summary_body)
         btnSummaryDone = view.findViewById(R.id.btn_summary_done)
@@ -108,6 +111,13 @@ class PracticePlanRunnerFragment : Fragment() {
         btnNext.setOnClickListener { vm.nextBlock() }
         btnFinish.setOnClickListener { vm.finishPlan() }
         btnSummaryDone.setOnClickListener { leaveRunner() }
+
+        // Tool launcher — visibility + label is set inside
+        // updateBlockHeaderAndMeta whenever the active block changes;
+        // here we wire the click to look up the *current* block at the
+        // moment of the tap (the captured reference would otherwise go
+        // stale after a Next).
+        btnOpenTool.setOnClickListener { openToolForActiveBlock() }
 
         // ── Back-press guard ──
         // Without this, hardware back silently loses a running plan's
@@ -225,12 +235,50 @@ class PracticePlanRunnerFragment : Fragment() {
             append(block.category.replace('_', ' '))
             append(" · ${block.targetMinutes} MIN")
             if (block.bpm > 0) append(" · ${block.bpm} BPM")
+            block.tool?.let { append(" · ${it.label.uppercase()}") }
         }
         val remaining = p.blocks.size - idx - 1
         tvProgressHint.text = when {
             remaining == 0 -> "Last block — Finish Plan when you're done to log it."
             remaining == 1 -> "1 block left after this one."
             else -> "$remaining blocks left after this one."
+        }
+
+        // Tool launcher visibility + label.  Hidden when the block has
+        // no tool hook (the common case).
+        val tool = block.tool
+        if (tool == null) {
+            btnOpenTool.visibility = View.GONE
+        } else {
+            btnOpenTool.visibility = View.VISIBLE
+            btnOpenTool.text = "◆  Open ${tool.label}"
+        }
+    }
+
+    /**
+     * Map the active block's [BlockTool] to a navigation destination and
+     * jump there.  Each target is a sibling fragment in the main nav
+     * graph — once the user backs out, we land in the runner with its
+     * VM state intact (block timer kept ticking via viewModelScope).
+     */
+    private fun openToolForActiveBlock() {
+        val p = vm.plan.value ?: return
+        val idx = vm.currentBlockIdx.value
+        val block = p.blocks.getOrNull(idx) ?: return
+        val tool = block.tool ?: return
+        val destination = when (tool) {
+            BlockTool.TUNER             -> R.id.tunerFragment
+            BlockTool.DRONE             -> R.id.droneFragment
+            BlockTool.DB_METER          -> R.id.decibelMeterFragment
+            BlockTool.BOW_COACH         -> R.id.bowAnalyticsFragment
+            BlockTool.VIBRATO_TRAINER   -> R.id.vibratoFragment
+            BlockTool.INTONATION_REVIEW -> R.id.intonationHomeFragment
+        }
+        try {
+            findNavController().navigate(destination)
+        } catch (_: IllegalArgumentException) {
+            // Stale nav graph — should never happen, but the rest of
+            // the runner shouldn't crash the app over a broken jump.
         }
     }
 

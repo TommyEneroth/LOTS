@@ -8,6 +8,8 @@ import com.cellomusic.app.data.db.migration.MIGRATION_3_4
 import com.cellomusic.app.data.db.migration.MIGRATION_4_5
 import com.cellomusic.app.data.db.migration.MIGRATION_5_6
 import com.cellomusic.app.data.db.migration.MIGRATION_6_7
+import com.cellomusic.app.data.db.migration.MIGRATION_7_8
+import com.cellomusic.app.data.db.migration.MIGRATION_8_9
 import com.cellomusic.app.data.db.migration.migrateJsonJournal
 
 @Database(
@@ -21,9 +23,11 @@ import com.cellomusic.app.data.db.migration.migrateJsonJournal
         HealthLogEntity::class,
         AchievementEntity::class,
         PracticePlanEntity::class,
-        IntonationSessionEntity::class
+        IntonationSessionEntity::class,
+        BowSessionEntity::class,
+        FolderEntity::class
     ],
-    version = 7,
+    version = 9,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -37,6 +41,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun achievementDao(): AchievementDao
     abstract fun practicePlanDao(): PracticePlanDao
     abstract fun intonationSessionDao(): IntonationSessionDao
+    abstract fun bowSessionDao(): BowSessionDao
+    abstract fun folderDao(): FolderDao
 
     companion object {
         @Volatile private var INSTANCE: AppDatabase? = null
@@ -49,7 +55,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "cello_music_db"
                 )
-                .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                 .fallbackToDestructiveMigration()
                 .addCallback(object : Callback() {
                     override fun onOpen(db: androidx.sqlite.db.SupportSQLiteDatabase) {

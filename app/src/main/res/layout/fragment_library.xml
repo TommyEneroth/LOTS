@@ -6,16 +6,115 @@
 <androidx.coordinatorlayout.widget.CoordinatorLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/library_bg">
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/recycler_scores"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:paddingVertical="6dp"
-        android:clipToPadding="false" />
+        android:orientation="vertical">
+
+        <!-- Breadcrumb strip — visible only when we're inside a folder.
+             Tapping "Home" returns to the root list; tapping the parent
+             segment (when at depth 2) jumps up one level. -->
+        <LinearLayout
+            android:id="@+id/breadcrumb_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="10dp"
+            android:background="@color/library_toolbar_bg">
+
+            <TextView
+                android:id="@+id/tv_crumb_back"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="◂  Home"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:textColor="@color/antique_gold"
+                android:fontFamily="serif"
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="4dp"
+                android:background="?android:attr/selectableItemBackground" />
+
+            <TextView
+                android:id="@+id/tv_crumb_sep1"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text=" › "
+                android:textSize="14sp"
+                android:textColor="@color/antique_gold_dim"
+                android:fontFamily="serif"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tv_crumb_parent"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="13sp"
+                android:textColor="@color/aged_ivory"
+                android:fontFamily="serif"
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="4dp"
+                android:background="?android:attr/selectableItemBackground"
+                android:visibility="gone"
+                tools:text="Bach"
+                xmlns:tools="http://schemas.android.com/tools" />
+
+            <TextView
+                android:id="@+id/tv_crumb_sep2"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text=" › "
+                android:textSize="14sp"
+                android:textColor="@color/antique_gold_dim"
+                android:fontFamily="serif"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tv_crumb_current"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:textColor="@color/aged_ivory"
+                android:fontFamily="serif"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="4dp"
+                tools:text="Suite No. 1"
+                xmlns:tools="http://schemas.android.com/tools" />
+
+            <TextView
+                android:id="@+id/btn_new_folder"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="✦  New folder"
+                android:textSize="11sp"
+                android:textColor="@color/antique_gold"
+                android:fontFamily="serif"
+                android:letterSpacing="0.04"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="4dp"
+                android:background="?android:attr/selectableItemBackground" />
+
+        </LinearLayout>
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/recycler_scores"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:paddingVertical="6dp"
+            android:clipToPadding="false" />
+
+    </LinearLayout>
 
     <TextView
         android:id="@+id/tv_empty"

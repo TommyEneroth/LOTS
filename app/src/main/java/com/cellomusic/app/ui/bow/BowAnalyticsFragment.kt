@@ -11,6 +11,8 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
+import androidx.navigation.fragment.findNavController
+import com.cellomusic.app.R
 import com.cellomusic.app.audio.bow.BowAnalyticsEngine
 import com.cellomusic.app.databinding.FragmentBowAnalyticsBinding
 import kotlinx.coroutines.launch
@@ -49,6 +51,12 @@ class BowAnalyticsFragment : Fragment() {
             }
         }
 
+        binding.btnOpenDrill.setOnClickListener {
+            // Stop free-play before navigating so the mic is released cleanly.
+            vm.stop()
+            findNavController().navigate(R.id.action_bow_coach_to_drill)
+        }
+
         viewLifecycleOwner.lifecycleScope.launch {
             vm.isRunning.collect { running ->
                 binding.btnStartStop.text = if (running) "■  Stop" else "▶  Start"
@@ -58,8 +66,11 @@ class BowAnalyticsFragment : Fragment() {
                     binding.tvTip.text = ""
                     binding.tvToneQuality.text = "—"
                     binding.tvVolume.text = "—"
+                    binding.tvEvennessPct.text = "—"
+                    binding.tvEvennessBand.text = ""
                     binding.bowPressureView.isSilent = true
                     binding.bowPressureView.pressureScore = 0f
+                    binding.bowHistory.reset()
                 }
             }
         }
@@ -72,15 +83,25 @@ class BowAnalyticsFragment : Fragment() {
         }
 
         viewLifecycleOwner.lifecycleScope.launch {
+            vm.history.collect { samples ->
+                // The strip view is push-based: re-emit the latest sample
+                // each time the bounded list updates.  Cheap and gives the
+                // view full control over its own ring buffer.
+                val last = samples.lastOrNull() ?: return@collect
+                binding.bowHistory.push(last.tSec, last.amp, last.even, last.onset)
+            }
+        }
+
+        viewLifecycleOwner.lifecycleScope.launch {
             vm.bowChanges.collect { count ->
                 binding.tvBowChanges.text = count.toString()
             }
         }
 
         viewLifecycleOwner.lifecycleScope.launch {
-            vm.avgToneQuality.collect { avg ->
+            vm.avgEvenness.collect { avg ->
                 val pct = (avg * 100).roundToInt()
-                binding.tvAvgQuality.text = "Session avg: $pct% tone quality"
+                binding.tvAvgQuality.text = "Session avg: $pct% evenness"
             }
         }
     }
@@ -91,15 +112,20 @@ class BowAnalyticsFragment : Fragment() {
 
         val qualityPct = (m.toneQuality * 100).roundToInt()
         val volPct = (m.amplitude * 100 / 0.3f).coerceIn(0f, 100f).roundToInt()
+        val evenPct = (m.evenness * 100).roundToInt()
 
         if (m.isSilent) {
             binding.tvPressureLabel.text = "🎻 Play your cello..."
             binding.tvTip.text = "Bring the bow to the string and apply gentle weight"
             binding.tvToneQuality.text = "—"
             binding.tvVolume.text = "—"
+            binding.tvEvennessPct.text = "—"
+            binding.tvEvennessBand.text = ""
         } else {
             binding.tvToneQuality.text = "$qualityPct%"
             binding.tvVolume.text = "$volPct%"
+            binding.tvEvennessPct.text = "$evenPct%"
+            binding.tvEvennessBand.text = bandLabelFor(m.evenness)
 
             val (label, tip) = when {
                 m.pressureScore < -0.6f -> "Under-bowed" to "Add more bow weight — let the arm sink into the string"
@@ -113,6 +139,16 @@ class BowAnalyticsFragment : Fragment() {
             binding.tvPressureLabel.text = label
             binding.tvTip.text = tip
         }
+    }
+
+    /** Plain-language band for the evenness number — keeps the headline
+     *  honest about what "85 %" actually means. */
+    private fun bandLabelFor(evenness: Float): String = when {
+        evenness >= 0.90f -> "rock-steady"
+        evenness >= 0.75f -> "very even"
+        evenness >= 0.55f -> "even"
+        evenness >= 0.30f -> "wobbly"
+        else              -> "unsteady"
     }
 
     override fun onPause() {

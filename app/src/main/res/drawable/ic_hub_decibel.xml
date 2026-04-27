@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- dB Meter — five vertical bars of increasing height (a tiny EQ display). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24"
+    android:tint="@color/antique_gold">
+
+    <path android:fillColor="#FFFFFFFF"
+          android:pathData="M3,18 h2.5 v3 h-2.5 z
+                            M7.5,14 h2.5 v7 h-2.5 z
+                            M12,9  h2.5 v12 h-2.5 z
+                            M16.5,12 h2.5 v9 h-2.5 z
+                            M21,5  h2.5 v16 h-2.5 z" />
+    <!-- Baseline -->
+    <path android:fillColor="@android:color/transparent"
+          android:strokeColor="#FFFFFFFF" android:strokeWidth="1"
+          android:strokeLineCap="round"
+          android:pathData="M2,22 L23.5,22" />
+</vector>

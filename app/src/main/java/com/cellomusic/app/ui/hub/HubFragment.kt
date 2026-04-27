@@ -7,8 +7,10 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.annotation.DrawableRes
 import androidx.annotation.IdRes
 import androidx.core.content.ContextCompat
 import androidx.core.os.bundleOf
@@ -22,22 +24,36 @@ import com.cellomusic.app.data.db.AppDatabase
 import com.cellomusic.app.data.db.entity.PracticeSessionEntity
 import com.cellomusic.app.data.repository.JournalRepository
 import com.cellomusic.app.domain.plan.PresetPlans
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Locale
 
 /**
  * Landing page shown post-splash.  Acts as the central directory for
  * every feature in the app: picking any tile navigates directly, so
  * individual feature screens don't need to advertise sibling tools.
  *
- * Layout is built programmatically from a [Section] / [Tile] spec so
- * adding or reordering entries stays in one place.  Visually: section
- * headers + 2-column tile grid on oak panels in the house palette.
+ * Visual language is "concert programme":
+ *   · Magazine-style masthead — italic serif title, all-caps tagline,
+ *     contextual greeting + date line.
+ *   · Sections introduced by an italic serif label sandwiched between
+ *     two short gold rules (— Practice —).
+ *   · Compact horizontal tiles: a 24dp gold line pictogram on the left,
+ *     bold serif title and italic subtitle stacked on the right.
+ *   · Resume-last-practice card carries a left gold accent bar so it
+ *     reads as "current item" rather than another tile.
+ *
+ * All tile content is declarative: adding a feature is one line in
+ * [sections].
  */
 class HubFragment : Fragment() {
 
     private data class Tile(
-        val icon: String,        // emoji glyph
+        @param:DrawableRes val icon: Int,
         val title: String,
         val subtitle: String,
         @param:IdRes val actionId: Int
@@ -49,57 +65,52 @@ class HubFragment : Fragment() {
     )
 
     /**
-     * Single source of truth for the hub menu.  Adding a feature = adding
-     * one line here.  Order = user-facing order; categories steer
-     * discoverability — "I want to practice" → Practice, "I want a tool"
-     * → Tools, etc.
+     * Single source of truth for the hub menu.  Order = user-facing
+     * order; categories steer discoverability.
      */
     private val sections: List<Section> by lazy {
         listOf(
             Section(
-                header = "PRACTICE",
+                header = "Practice",
                 tiles = listOf(
-                    Tile("📚", "Library", "Open a score",
+                    Tile(R.drawable.ic_hub_library,    "Library",        "open a score",
                         R.id.action_hub_to_library),
-                    Tile("🎵", "Scale Trainer", "Guided drills",
+                    Tile(R.drawable.ic_hub_scale,      "Scale Trainer",  "guided drills",
                         R.id.action_hub_to_scale_trainer),
-                    Tile("📋", "Practice Plans", "Warm-ups & routines",
+                    Tile(R.drawable.ic_hub_plans,      "Practice Plans", "warm-ups & routines",
                         R.id.action_hub_to_plan_list),
-                    Tile("📖", "Journal", "Log & review sessions",
+                    Tile(R.drawable.ic_hub_journal,    "Journal",        "log & review sessions",
                         R.id.action_hub_to_journal)
                 )
             ),
             Section(
-                header = "TOOLS",
+                header = "Tools",
                 tiles = listOf(
-                    // 𝄢 = U+1D122 MUSICAL SYMBOL F CLEF — the bass clef, which
-                    // is the cello's primary clef.  Rendered via the default
-                    // Noto Symbols 2 coverage shipped with modern Android.
-                    Tile("\uD834\uDD22", "Metronome", "Tap tempo & clicks",
+                    Tile(R.drawable.ic_hub_metronome,  "Metronome",      "tap tempo & clicks",
                         R.id.action_hub_to_metronome),
-                    Tile("🎶", "Tuner", "Check intonation",
+                    Tile(R.drawable.ic_hub_tuner,      "Tuner",          "check intonation",
                         R.id.action_hub_to_tuner),
-                    Tile("🎚\uFE0F", "Drone", "Sustained reference pitch",
+                    Tile(R.drawable.ic_hub_drone,      "Drone",          "sustained reference pitch",
                         R.id.action_hub_to_drone),
-                    Tile("📊", "dB Meter", "Monitor practice volume",
+                    Tile(R.drawable.ic_hub_decibel,    "dB Meter",       "monitor practice volume",
                         R.id.action_hub_to_decibel)
                 )
             ),
             Section(
-                header = "COACH",
+                header = "Coach",
                 tiles = listOf(
-                    Tile("🎻", "Bow Coach", "Live bow-pressure feedback",
+                    Tile(R.drawable.ic_hub_bow,        "Bow Coach",         "live bow-pressure feedback",
                         R.id.action_hub_to_bow_coach),
-                    Tile("〰\uFE0F", "Vibrato Trainer", "Beginner pulse & width drills",
+                    Tile(R.drawable.ic_hub_vibrato,    "Vibrato Trainer",   "pulse & width drills",
                         R.id.action_hub_to_vibrato),
-                    Tile("🎯", "Intonation Review", "Score-aligned tuning feedback",
+                    Tile(R.drawable.ic_hub_intonation, "Intonation Review", "score-aligned tuning",
                         R.id.action_hub_to_intonation)
                 )
             ),
             Section(
-                header = "CONFIGURATION",
+                header = "Configuration",
                 tiles = listOf(
-                    Tile("⚙\uFE0F", "Settings", "Preferences & export",
+                    Tile(R.drawable.ic_hub_settings,   "Settings",       "preferences & export",
                         R.id.action_hub_to_settings)
                 )
             )
@@ -112,7 +123,16 @@ class HubFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        view.findViewById<TextView>(R.id.tv_greeting).text = greeting()
+
+        // Date line — formatted upfront, always renders even if the
+        // greeting helper is still computing.
+        view.findViewById<TextView>(R.id.tv_date).text = formatDateLine()
+
+        // Initial greeting uses zero-context (time of day only); the
+        // collector below upgrades to the personalised version once the
+        // journal + gamification flows have emitted.
+        view.findViewById<TextView>(R.id.tv_greeting).text =
+            HubGreeting.greet(HubGreeting.nowContext())
 
         val container = view.findViewById<LinearLayout>(R.id.hub_sections)
         container.removeAllViews()
@@ -137,24 +157,69 @@ class HubFragment : Fragment() {
         }
 
         observeResumeCard(resumeSlot)
+        observeContextualGreeting(view.findViewById(R.id.tv_greeting))
+    }
+
+    // ── Date line ──────────────────────────────────────────────────────
+    /** "SATURDAY · APRIL 26, 2026". */
+    private fun formatDateLine(): String {
+        val fmt = SimpleDateFormat("EEEE · MMMM d, yyyy", Locale.getDefault())
+        return fmt.format(System.currentTimeMillis()).uppercase(Locale.getDefault())
+    }
+
+    // ── Personalised greeting ──────────────────────────────────────────
+    //
+    // Pulls a [HubGreeting.Context] out of the journal + gamification repos
+    // and replaces the time-of-day fallback with something contextual.
+    // Off the critical path — the screen renders immediately with the
+    // simple greeting and upgrades when this completes.
+    private fun observeContextualGreeting(greetingView: TextView) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val ctx = withContext(Dispatchers.IO) { buildGreetingContext() }
+            greetingView.text = HubGreeting.greet(ctx)
+        }
+    }
+
+    private suspend fun buildGreetingContext(): HubGreeting.Context {
+        val app = requireContext().applicationContext
+        val db = AppDatabase.getInstance(app)
+        val sessionDao = db.practiceSessionDao()
+        val gamificationDao = db.gamificationDao()
+
+        // Single-row read of the gamification profile.  Note: this is
+        // the DAO method, not the repository — the repo wraps it but
+        // we don't need any of the wrapper's Flow plumbing here.
+        val profile = gamificationDao.getProfileSync()
+
+        // Sessions in the last 7 days = "this week" for greeting purposes
+        // (a calendar-week view would land flat each Monday; rolling
+        // 7-day matches how players actually feel about their week).
+        val now = System.currentTimeMillis()
+        val weekAgo = now - 7L * 86_400_000L
+        val sessionsThisWeek = sessionDao.countSessionsInRange(weekAgo, now)
+
+        // Most-recent session — `getRecent(1)` returns a Flow; collect
+        // the first emission so we don't keep an active subscription
+        // open after the greeting renders.
+        val mostRecent = sessionDao.getRecent(1).first().firstOrNull()
+
+        val daysSinceLastPractice: Int? = mostRecent?.let {
+            ((now - it.timestampMs) / 86_400_000L).toInt()
+        }
+        val minutesSinceLastSession: Long? = mostRecent?.let {
+            (now - it.timestampMs) / 60_000L
+        }
+
+        return HubGreeting.nowContext(
+            streakDays              = profile?.currentStreakDays ?: 0,
+            daysSinceLastPractice   = daysSinceLastPractice,
+            minutesSinceLastSession = minutesSinceLastSession,
+            sessionsThisWeek        = sessionsThisWeek,
+            lastSessionPiece        = mostRecent?.pieceName?.takeIf { it.isNotBlank() }
+        )
     }
 
     // ── "Resume last practice" row ──────────────────────────────────────
-    //
-    // Fetches the most-recent journal entry and surfaces it as a tap-to-
-    // resume card at the top of the Hub.  Goals:
-    //   · Zero-friction "what was I just doing?" continuation.
-    //   · Stays accurate when the student comes back from e.g. Plan Runner
-    //     having just logged a new session — the underlying Flow
-    //     re-emits, so the card updates without a manual refresh.
-    //
-    // Navigation target per entry type:
-    //   · Journal entry has a scoreId that resolves → open that score.
-    //   · Journal entry's pieceName starts with "Plan: <name> — …" and
-    //     <name> matches a preset → relaunch that preset in the runner.
-    //   · Plan entry with no preset match → jump to Plan list.
-    //   · Anything else → open the Journal (best-effort fallback).
-
     private fun observeResumeCard(slot: LinearLayout) {
         val db = AppDatabase.getInstance(requireContext().applicationContext)
         val journalRepo = JournalRepository(db.practiceSessionDao())
@@ -176,27 +241,26 @@ class HubFragment : Fragment() {
     }
 
     /**
-     * Build the single-line resume card.  Tap-handler resolves the nav
-     * target lazily (needs a suspend DAO lookup for scoreId), which is
-     * fine because it's off the critical path — the card is built
-     * immediately with only the info we already have.
+     * "Resume last practice" card.  Visually distinct from the regular
+     * tiles via a left gold accent bar — reads as "current item" rather
+     * than "yet another menu entry".
      */
     private fun buildResumeCard(
         session: PracticeSessionEntity,
         scoreDao: com.cellomusic.app.data.db.dao.ScoreDao
     ): View {
         val ctx = requireContext()
-        val card = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            background = ContextCompat.getDrawable(ctx, R.drawable.bg_oak_panel)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+
+        val outer = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = ContextCompat.getDrawable(ctx, R.drawable.bg_hub_tile)
             isClickable = true
             isFocusable = true
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
-            lp.bottomMargin = dp(6)
+            lp.bottomMargin = dp(8)
             layoutParams = lp
             setOnClickListener {
                 viewLifecycleOwner.lifecycleScope.launch {
@@ -205,19 +269,35 @@ class HubFragment : Fragment() {
             }
         }
 
-        // "RESUME" eyebrow label.
-        card.addView(TextView(ctx).apply {
-            text = "↻  RESUME LAST PRACTICE"
-            textSize = 10f
+        // Left gold accent bar — 3dp wide, full card height.
+        outer.addView(View(ctx).apply {
+            setBackgroundColor(ContextCompat.getColor(ctx, R.color.antique_gold))
+            layoutParams = LinearLayout.LayoutParams(dp(3), LinearLayout.LayoutParams.MATCH_PARENT)
+        })
+
+        // Renamed from `text` because Kotlin's apply-block scope resolves
+        // a captured local `val text` ahead of the receiver's `text`
+        // property — assigning `text = "…"` inside a TextView.apply
+        // block then errors with "val cannot be reassigned".
+        val textColumn = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+            )
+        }
+
+        textColumn.addView(TextView(ctx).apply {
+            text = "↻  CONTINUE WHERE YOU LEFT OFF"
+            textSize = 9f
             setTypeface(Typeface.SERIF, Typeface.BOLD)
             setTextColor(ContextCompat.getColor(ctx, R.color.antique_gold))
-            letterSpacing = 0.2f
+            letterSpacing = 0.24f
             includeFontPadding = false
         })
 
-        // Primary line: the piece / block / activity name.
-        card.addView(TextView(ctx).apply {
-            text = session.pieceName.ifBlank { "Session" }
+        textColumn.addView(TextView(ctx).apply {
+            text = session.pieceName.ifBlank { "Last session" }
             textSize = 14f
             setTypeface(Typeface.SERIF, Typeface.BOLD)
             setTextColor(ContextCompat.getColor(ctx, R.color.aged_ivory))
@@ -232,17 +312,16 @@ class HubFragment : Fragment() {
             layoutParams = lp
         })
 
-        // Sub-line: relative time + duration.  "2 hours ago · 12 min"
         val relative = DateUtils.getRelativeTimeSpanString(
             session.timestampMs,
             System.currentTimeMillis(),
             DateUtils.MINUTE_IN_MILLIS,
             DateUtils.FORMAT_ABBREV_RELATIVE
         )
-        card.addView(TextView(ctx).apply {
+        textColumn.addView(TextView(ctx).apply {
             text = "$relative  ·  ${session.durationMin} min"
             textSize = 11f
-            typeface = Typeface.SERIF
+            setTypeface(Typeface.SERIF, Typeface.ITALIC)
             setTextColor(ContextCompat.getColor(ctx, R.color.aged_ivory_dim))
             includeFontPadding = false
             val lp = LinearLayout.LayoutParams(
@@ -253,7 +332,8 @@ class HubFragment : Fragment() {
             layoutParams = lp
         })
 
-        return card
+        outer.addView(textColumn)
+        return outer
     }
 
     private suspend fun navigateToResumeTarget(
@@ -261,9 +341,6 @@ class HubFragment : Fragment() {
         scoreDao: com.cellomusic.app.data.db.dao.ScoreDao
     ) {
         val nav = findNavController()
-        // 1 — Score-backed entry: open that exact score.  Needs a UUID →
-        //     Long-id lookup because ScoreViewer takes the row-id, not the
-        //     Score domain model's UUID.
         val uuid = session.scoreId
         if (!uuid.isNullOrEmpty()) {
             val entity = scoreDao.getScoreByScoreId(uuid)
@@ -277,9 +354,6 @@ class HubFragment : Fragment() {
                 return
             }
         }
-        // 2 — Plan-backed entry: pieceName follows "Plan: <name> — <block>".
-        //     If <name> matches a shipped preset, relaunch it; otherwise
-        //     drop the user at the plan list.
         val planPrefix = "Plan: "
         if (session.pieceName.startsWith(planPrefix)) {
             val namePart = session.pieceName
@@ -299,24 +373,15 @@ class HubFragment : Fragment() {
             } catch (_: IllegalArgumentException) { /* stale nav */ }
             return
         }
-        // 3 — Fallback: journal (the student can see the row themselves).
-        try {
-            nav.navigate(R.id.action_hub_to_journal)
-        } catch (_: IllegalArgumentException) { /* stale nav */ }
+        try { nav.navigate(R.id.action_hub_to_journal) }
+        catch (_: IllegalArgumentException) { /* stale nav */ }
     }
 
-    /** "Good morning — pick your next practice" etc.  Small dose of warmth. */
-    private fun greeting(): String {
-        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        val timeOfDay = when (hour) {
-            in 5..11  -> "Good morning"
-            in 12..17 -> "Good afternoon"
-            in 18..22 -> "Good evening"
-            else      -> "Late-night practice"
-        }
-        return "$timeOfDay — pick your next practice"
-    }
-
+    // ── Section header — italic serif "— Practice —" ────────────────
+    //
+    // The decorative dashes do the visual lifting (they read as a
+    // section break in printed programmes), so the label itself stays
+    // unobtrusive italic serif rather than hard caps.
     private fun buildSectionHeader(label: String): View {
         val ctx = requireContext()
         val container = LinearLayout(ctx).apply {
@@ -326,19 +391,17 @@ class HubFragment : Fragment() {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
-            lp.topMargin = dp(8)
-            lp.bottomMargin = dp(4)
+            lp.topMargin = dp(14)
+            lp.bottomMargin = dp(6)
             layoutParams = lp
         }
-        // Short gold rule on either side of the header, with the label centred.
         container.addView(makeRule())
         container.addView(TextView(ctx).apply {
-            text = label
-            textSize = 10f
-            setTypeface(Typeface.SERIF, Typeface.BOLD)
+            text = "—  $label  —"
+            textSize = 13f
+            setTypeface(Typeface.SERIF, Typeface.ITALIC)
             setTextColor(ContextCompat.getColor(ctx, R.color.antique_gold))
-            letterSpacing = 0.24f
-            setPadding(dp(10), 0, dp(10), 0)
+            setPadding(dp(8), 0, dp(8), 0)
         })
         container.addView(makeRule())
         return container
@@ -348,15 +411,13 @@ class HubFragment : Fragment() {
         val ctx = requireContext()
         return View(ctx).apply {
             setBackgroundColor(ContextCompat.getColor(ctx, R.color.antique_gold_dim))
-            val lp = LinearLayout.LayoutParams(0, dp(1), 1f)
-            layoutParams = lp
+            layoutParams = LinearLayout.LayoutParams(0, dp(1), 1f)
         }
     }
 
     /**
-     * Builds a vertical stack of horizontal rows, two tiles per row.
-     * An odd last tile gets a dummy invisible tile on its right so
-     * sizes stay consistent.
+     * Two-column grid of compact tiles.  An odd last tile gets a dummy
+     * spacer on the right so widths stay consistent across rows.
      */
     private fun buildTileGrid(tiles: List<Tile>): View {
         val ctx = requireContext()
@@ -382,7 +443,6 @@ class HubFragment : Fragment() {
             if (i + 1 < tiles.size) {
                 row.addView(buildTileCard(tiles[i + 1]))
             } else {
-                // Invisible filler so the lone tile stays left-aligned at half width.
                 row.addView(View(ctx).apply {
                     val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
                     lp.marginStart = dp(6)
@@ -395,17 +455,27 @@ class HubFragment : Fragment() {
         return stack
     }
 
+    /**
+     * Compact horizontal tile.  Layout:
+     *
+     *   ┌─────────────────────────────┐
+     *   │ [icon] Title                │
+     *   │        italic subtitle      │
+     *   └─────────────────────────────┘
+     */
     private fun buildTileCard(tile: Tile): View {
         val ctx = requireContext()
+
         val card = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            background = ContextCompat.getDrawable(ctx, R.drawable.bg_oak_panel)
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-            gravity = Gravity.CENTER_HORIZONTAL
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = ContextCompat.getDrawable(ctx, R.drawable.bg_hub_tile)
+            setPadding(dp(10), dp(10), dp(8), dp(10))
             isClickable = true
             isFocusable = true
-            // Minimum height so 2-line and 1-line subtitles yield the same-height card.
-            minimumHeight = dp(92)
+            // Min height keeps 1- and 2-line subtitles producing the
+            // same card height across the row.
+            minimumHeight = dp(64)
             val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             lp.marginStart = dp(6)
             lp.marginEnd = dp(6)
@@ -419,41 +489,41 @@ class HubFragment : Fragment() {
             }
         }
 
-        card.addView(TextView(ctx).apply {
-            text = tile.icon
-            textSize = 22f
-            gravity = Gravity.CENTER
-            includeFontPadding = false
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
+        // Pictogram on the left — 26dp tinted gold from the vector
+        // drawable's own tint attribute.
+        card.addView(ImageView(ctx).apply {
+            setImageResource(tile.icon)
+            val size = dp(26)
+            layoutParams = LinearLayout.LayoutParams(size, size).apply {
+                marginEnd = dp(10)
+            }
         })
 
-        card.addView(TextView(ctx).apply {
+        val textCol = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+            )
+        }
+
+        textCol.addView(TextView(ctx).apply {
             text = tile.title
             textSize = 13f
             setTypeface(Typeface.SERIF, Typeface.BOLD)
             setTextColor(ContextCompat.getColor(ctx, R.color.antique_gold))
-            letterSpacing = 0.04f
-            gravity = Gravity.CENTER
             includeFontPadding = false
-            val lp = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-            lp.topMargin = dp(4)
-            layoutParams = lp
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
         })
 
-        card.addView(TextView(ctx).apply {
+        textCol.addView(TextView(ctx).apply {
             text = tile.subtitle
             textSize = 10f
-            typeface = Typeface.SERIF
+            setTypeface(Typeface.SERIF, Typeface.ITALIC)
             setTextColor(ContextCompat.getColor(ctx, R.color.aged_ivory_dim))
-            gravity = Gravity.CENTER
             includeFontPadding = false
-            setLineSpacing(dp(1).toFloat(), 1f)
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -462,6 +532,7 @@ class HubFragment : Fragment() {
             layoutParams = lp
         })
 
+        card.addView(textCol)
         return card
     }
 

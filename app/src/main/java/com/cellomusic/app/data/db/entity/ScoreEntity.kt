@@ -3,7 +3,10 @@ package com.cellomusic.app.data.db.entity
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "scores")
+@Entity(
+    tableName = "scores",
+    indices = [androidx.room.Index(value = ["folderId"])]
+)
 data class ScoreEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
@@ -28,5 +31,8 @@ data class ScoreEntity(
     val tags: String = "",         // comma-separated tags
     /** "NONE" = not OMR | "PROCESSING" = OMR running | "DONE" = OMR ok | "FAILED" = OMR error */
     val omrStatus: String = "NONE",
-    val noteCount: Int = 0
+    val noteCount: Int = 0,
+    /** Library folder this score lives in.  Null = root level (no folder).
+     *  Two-level depth is enforced by the repository, not the schema. */
+    val folderId: Long? = null
 )

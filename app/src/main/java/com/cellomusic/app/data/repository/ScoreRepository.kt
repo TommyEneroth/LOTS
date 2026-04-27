@@ -35,13 +35,13 @@ class ScoreRepository(private val context: Context) {
 
     val favorites: Flow<List<ScoreEntity>> = scoreDao.getFavorites()
 
-    suspend fun importMusicXml(uri: Uri): Result<Long> = withContext(Dispatchers.IO) {
+    suspend fun importMusicXml(uri: Uri, folderId: Long? = null): Result<Long> = withContext(Dispatchers.IO) {
         try {
             val inputStream = context.contentResolver.openInputStream(uri)
                 ?: return@withContext Result.failure(Exception("Cannot open file"))
 
             val score = inputStream.use { parser.parse(it) }
-            val entity = saveScoreToStorage(score, uri, "MUSICXML")
+            val entity = saveScoreToStorage(score, uri, "MUSICXML", folderId)
             val id = scoreDao.insertScore(entity)
             Result.success(id)
         } catch (e: Exception) {
@@ -51,7 +51,8 @@ class ScoreRepository(private val context: Context) {
 
     suspend fun importJpeg(
         uri: Uri,
-        onProgress: ((String) -> Unit)? = null
+        onProgress: ((String) -> Unit)? = null,
+        folderId: Long? = null
     ): Result<Long> = withContext(Dispatchers.IO) {
         // Copy image first so we can read it even if the URI becomes invalid
         val imageFile = copyUriToInternal(uri, "jpg")
@@ -62,7 +63,7 @@ class ScoreRepository(private val context: Context) {
         val dir = getScoreDir(scoreId); dir.mkdirs()
         val originalFile = File(dir, "original.jpg")
         imageFile.copyTo(originalFile, overwrite = true)
-        val placeholder = emptyScorePlaceholder(scoreId, title, originalFile, "JPEG_OMR")
+        val placeholder = emptyScorePlaceholder(scoreId, title, originalFile, "JPEG_OMR", folderId)
         val dbId = scoreDao.insertScore(placeholder)
 
         // 2. Run OMR
@@ -83,7 +84,8 @@ class ScoreRepository(private val context: Context) {
     suspend fun importJpegViaServer(
         uri: Uri,
         serverUrl: String,
-        onProgress: ((String) -> Unit)? = null
+        onProgress: ((String) -> Unit)? = null,
+        folderId: Long? = null
     ): Result<Long> = withContext(Dispatchers.IO) {
         val imageFile = copyUriToInternal(uri, "jpg")
         val title = displayNameFromUri(uri) ?: imageFile.nameWithoutExtension
@@ -92,7 +94,7 @@ class ScoreRepository(private val context: Context) {
         val dir = getScoreDir(scoreId); dir.mkdirs()
         val originalFile = File(dir, "original.jpg")
         imageFile.copyTo(originalFile, overwrite = true)
-        val placeholder = emptyScorePlaceholder(scoreId, title, originalFile, "JPEG_OMR")
+        val placeholder = emptyScorePlaceholder(scoreId, title, originalFile, "JPEG_OMR", folderId)
         val dbId = scoreDao.insertScore(placeholder)
 
         try {
@@ -121,7 +123,8 @@ class ScoreRepository(private val context: Context) {
 
     suspend fun importPdf(
         uri: Uri,
-        onProgress: ((String) -> Unit)? = null
+        onProgress: ((String) -> Unit)? = null,
+        folderId: Long? = null
     ): Result<Long> = withContext(Dispatchers.IO) {
         val pdfFile = copyUriToInternal(uri, "pdf")
         val title = (displayNameFromUri(uri) ?: pdfFile.nameWithoutExtension)
@@ -132,7 +135,7 @@ class ScoreRepository(private val context: Context) {
         val dir = getScoreDir(scoreId); dir.mkdirs()
         val originalFile = File(dir, "original.pdf")
         pdfFile.copyTo(originalFile, overwrite = true)
-        val placeholder = emptyScorePlaceholder(scoreId, title, originalFile, "PDF_OMR")
+        val placeholder = emptyScorePlaceholder(scoreId, title, originalFile, "PDF_OMR", folderId)
         val dbId = scoreDao.insertScore(placeholder)
 
         return@withContext try {
@@ -190,7 +193,8 @@ class ScoreRepository(private val context: Context) {
      */
     suspend fun importMp3(
         uri: Uri,
-        onProgress: ((String) -> Unit)? = null
+        onProgress: ((String) -> Unit)? = null,
+        folderId: Long? = null
     ): Result<Long> = withContext(Dispatchers.IO) {
         try {
             val audioFile = copyUriToInternal(uri, "mp3")
@@ -213,7 +217,7 @@ class ScoreRepository(private val context: Context) {
                 id = scoreId, title = title,
                 parts = listOf(Part("P1", "Cello", "Vc.", measures = measures))
             )
-            val entity = saveScoreToStorage(score, uri, "MP3_TRANSCRIPTION")
+            val entity = saveScoreToStorage(score, uri, "MP3_TRANSCRIPTION", folderId)
             val id = scoreDao.insertScore(entity)
             Result.success(id)
         } catch (e: Exception) {
@@ -589,7 +593,8 @@ class ScoreRepository(private val context: Context) {
     suspend fun importPdfViaServer(
         uri: Uri,
         serverUrl: String,
-        onProgress: ((String) -> Unit)? = null
+        onProgress: ((String) -> Unit)? = null,
+        folderId: Long? = null
     ): Result<Long> = withContext(Dispatchers.IO) {
         val pdfFile = copyUriToInternal(uri, "pdf")
         val title = (displayNameFromUri(uri) ?: pdfFile.nameWithoutExtension)
@@ -599,7 +604,7 @@ class ScoreRepository(private val context: Context) {
         val dir = getScoreDir(scoreId); dir.mkdirs()
         val originalFile = File(dir, "original.pdf")
         pdfFile.copyTo(originalFile, overwrite = true)
-        val placeholder = emptyScorePlaceholder(scoreId, title, originalFile, "PDF_OMR")
+        val placeholder = emptyScorePlaceholder(scoreId, title, originalFile, "PDF_OMR", folderId)
         val dbId = scoreDao.insertScore(placeholder)
 
         try {
@@ -670,13 +675,18 @@ class ScoreRepository(private val context: Context) {
         }
     }
 
-    suspend fun importMidi(uri: Uri): Result<Long> = withContext(Dispatchers.IO) {
+    suspend fun importMidi(uri: Uri, folderId: Long? = null): Result<Long> = withContext(Dispatchers.IO) {
         try {
             val midiFile = copyUriToInternal(uri, "mid")
-            val title = midiFile.nameWithoutExtension
+            // Prefer the user-visible filename (the one the picker showed)
+            // over the internally-copied name, which is auto-generated and
+            // would surface as e.g. "mid_1714211893042" in the title field.
+            // Falls back to the internal name only if the URI exposes no
+            // display name (rare — content URIs from the SAF picker do).
+            val title = (displayNameFromUri(uri) ?: midiFile.nameWithoutExtension)
                 .replace("_", " ").replace("-", " ")
             val result = midiFile.inputStream().use { midiParser.parse(it, title) }
-            val entity = saveScoreToStorage(result.score, uri, "MIDI")
+            val entity = saveScoreToStorage(result.score, uri, "MIDI", folderId)
             val id = scoreDao.insertScore(entity)
             Result.success(id)
         } catch (e: Exception) {
@@ -721,7 +731,10 @@ class ScoreRepository(private val context: Context) {
         scoreDao.updateTitleAndComposer(id, trimmed, composer)
     }
 
-    private fun saveScoreToStorage(score: Score, originalUri: Uri, sourceType: String): ScoreEntity {
+    private fun saveScoreToStorage(
+        score: Score, originalUri: Uri, sourceType: String,
+        folderId: Long? = null
+    ): ScoreEntity {
         val dir = getScoreDir(score.id)
         dir.mkdirs()
 
@@ -751,7 +764,8 @@ class ScoreRepository(private val context: Context) {
             keySignature = firstKey?.let { keySignatureToString(it) } ?: "C major",
             timeSignatureTop = firstTime?.numerator ?: 4,
             timeSignatureBottom = firstTime?.denominator ?: 4,
-            omrStatus = "NONE"
+            omrStatus = "NONE",
+            folderId = folderId
         )
     }
 
@@ -765,7 +779,8 @@ class ScoreRepository(private val context: Context) {
     } catch (_: Exception) { null }
 
     private fun emptyScorePlaceholder(
-        scoreId: String, title: String, originalFile: File, sourceType: String
+        scoreId: String, title: String, originalFile: File, sourceType: String,
+        folderId: Long? = null
     ): ScoreEntity {
         val dir = getScoreDir(scoreId); dir.mkdirs()
         val empty = Score(
@@ -783,7 +798,8 @@ class ScoreRepository(private val context: Context) {
             filePathOriginal = originalFile.absolutePath, thumbnailPath = null,
             sourceType = sourceType, measureCount = 0,
             keySignature = "C major", timeSignatureTop = 4, timeSignatureBottom = 4,
-            omrStatus = "PROCESSING"
+            omrStatus = "PROCESSING",
+            folderId = folderId
         )
     }
 

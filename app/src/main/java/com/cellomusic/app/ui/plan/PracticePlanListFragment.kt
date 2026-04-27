@@ -6,6 +6,7 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
@@ -19,28 +20,45 @@ import com.cellomusic.app.R
 import com.cellomusic.app.data.db.AppDatabase
 import com.cellomusic.app.data.repository.PracticePlanRepository
 import com.cellomusic.app.domain.plan.PracticePlan
+import com.cellomusic.app.domain.plan.PracticeSituation
 import com.cellomusic.app.domain.plan.PresetPlans
+import com.cellomusic.app.domain.plan.SkillLevel
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
 
 /**
- * Lists the shipped presets plus user-authored plans.  Tapping a card
- * opens the runner with the plan's unified id (preset_… or user_…)
- * as a nav argument.
+ * Lists the shipped presets plus user-authored plans, organised so the
+ * student can think about *the situation* ("I have a lesson tonight",
+ * "I have ten minutes") rather than scanning a flat list.
  *
- * Plans hang off two sources:
- *   · [PresetPlans.ALL] — in-memory, shipped with the app, read-only.
- *   · [PracticePlanRepository.getUserPlans] — Room-backed user plans,
- *     reactive Flow so edits/deletes refresh the list immediately.
+ * Layout:
+ *   1. A chip row at the top — All / Beginner / Intermediate / Advanced.
+ *   2. Sections grouped by [PracticeSituation] (Warm-up, Daily, Before
+ *      lesson, Before concert, …).  Sections collapse to nothing if the
+ *      filter has no plans for them, so the screen stays compact.
+ *   3. A "Your plans" section at the bottom with the user-authored set
+ *      and the "Create your own plan" CTA.
  *
- * Cards are LinearLayouts built programmatically rather than a
- * RecyclerView adapter — the list is short (typically < 20 plans) and
- * the layout costs nothing to re-inflate on each emission.
+ * Plan cards carry small badges:
+ *   · Level (Beginner / Intermediate / Advanced / All levels)
+ *   · Total minutes + block count
+ *   · Estimated XP for a clean run
  */
 class PracticePlanListFragment : Fragment() {
 
     private lateinit var planRepo: PracticePlanRepository
+
+    /** Currently-selected level filter.  Survives config change via
+     *  the fragment retaining state, but resets if the fragment is
+     *  destroyed — same as the chip group's own state. */
+    private var levelFilter: SkillLevel = SkillLevel.ALL_LEVELS
+
+    /** Cached most-recent user plans emission so re-rendering after a
+     *  filter change doesn't have to wait for the Flow to re-emit. */
+    private var lastUserPlans: List<PracticePlan> = emptyList()
+
+    private lateinit var listContainer: LinearLayout
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         return inflater.inflate(R.layout.fragment_practice_plan_list, container, false)
@@ -51,58 +69,152 @@ class PracticePlanListFragment : Fragment() {
         val db = AppDatabase.getInstance(requireContext().applicationContext)
         planRepo = PracticePlanRepository(db.practicePlanDao())
 
-        val container = view.findViewById<LinearLayout>(R.id.plan_list_container)
-        // Observe the Flow of user plans; re-render on every emission so
-        // edits/deletes from the editor fragment propagate back.
+        listContainer = view.findViewById(R.id.plan_list_container)
+
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 planRepo.getUserPlans().collect { userPlans ->
-                    renderList(container, userPlans)
+                    lastUserPlans = userPlans
+                    rebuild()
                 }
             }
         }
     }
 
-    private fun renderList(container: LinearLayout, userPlans: List<PracticePlan>) {
-        container.removeAllViews()
+    /** Re-render the list using the current [levelFilter] and
+     *  [lastUserPlans].  Cheap — the list is short. */
+    private fun rebuild() {
+        listContainer.removeAllViews()
 
-        // ── Shipped presets (always visible) ──
-        container.addView(buildCategoryHeader("SHIPPED PRESETS"))
-        for (plan in PresetPlans.ALL) {
-            container.addView(buildPlanCard(plan, isUserPlan = false))
-        }
+        // Filter chips at the top.
+        listContainer.addView(buildLevelChips())
 
-        // ── User-authored plans ──
-        container.addView(buildCategoryHeader("YOUR PLANS"))
-        if (userPlans.isEmpty()) {
-            container.addView(buildEmptyState())
-        } else {
-            for (plan in userPlans) {
-                container.addView(buildPlanCard(plan, isUserPlan = true))
+        // Preset plans, filtered by level then grouped by situation.
+        val filtered = PresetPlans.forLevel(levelFilter)
+        val grouped = PresetPlans.groupBySituation(filtered)
+        for ((situation, plans) in grouped) {
+            listContainer.addView(buildSectionHeader(situation.label, "${plans.size}"))
+            for (plan in plans) {
+                listContainer.addView(buildPlanCard(plan, isUserPlan = false))
             }
         }
-        container.addView(buildNewPlanButton())
+
+        // User-authored plans.
+        listContainer.addView(buildSectionHeader("Your plans", "${lastUserPlans.size}"))
+        if (lastUserPlans.isEmpty()) {
+            listContainer.addView(buildEmptyState())
+        } else {
+            for (plan in lastUserPlans) {
+                listContainer.addView(buildPlanCard(plan, isUserPlan = true))
+            }
+        }
+        listContainer.addView(buildNewPlanButton())
     }
 
-    // ── Headers & empty state ──────────────────────────────────────────
-
-    private fun buildCategoryHeader(label: String): View {
+    // ── Level filter chips ──────────────────────────────────────────────
+    //
+    // Implemented as a HorizontalScrollView of TextViews rather than a
+    // ChipGroup because the rest of the app uses simple TextView chips
+    // for filter rows and we want consistent visual weight.
+    private fun buildLevelChips(): View {
         val ctx = requireContext()
+        val scroll = HorizontalScrollView(ctx).apply {
+            isHorizontalScrollBarEnabled = false
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            lp.bottomMargin = dp(8)
+            layoutParams = lp
+        }
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        // Order chips so the most common picks (All → Beginner → … →
+        // Advanced) read left to right.
+        val options = listOf(
+            SkillLevel.ALL_LEVELS,
+            SkillLevel.BEGINNER,
+            SkillLevel.INTERMEDIATE,
+            SkillLevel.ADVANCED
+        )
+        for (level in options) {
+            row.addView(buildLevelChip(level))
+        }
+        scroll.addView(row)
+        return scroll
+    }
+
+    private fun buildLevelChip(level: SkillLevel): View {
+        val ctx = requireContext()
+        val isSelected = level == levelFilter
         return TextView(ctx).apply {
-            text = label
-            textSize = 11f
-            setTypeface(Typeface.SERIF, Typeface.BOLD)
-            setTextColor(ContextCompat.getColor(ctx, R.color.antique_gold))
-            letterSpacing = 0.2f
-            gravity = Gravity.CENTER_HORIZONTAL
+            text = level.label
+            textSize = 12f
+            typeface = Typeface.SERIF
+            isAllCaps = false
+            letterSpacing = 0.04f
+            setTextColor(ContextCompat.getColor(
+                ctx,
+                if (isSelected) R.color.oak_deep else R.color.aged_ivory
+            ))
+            setBackgroundResource(
+                if (isSelected) R.drawable.bg_level_chip_selected
+                else            R.drawable.bg_level_chip
+            )
+            setPadding(dp(14), dp(6), dp(14), dp(6))
+            isClickable = true
+            isFocusable = true
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            lp.marginEnd = dp(6)
+            layoutParams = lp
+            setOnClickListener {
+                if (levelFilter != level) {
+                    levelFilter = level
+                    rebuild()
+                }
+            }
+        }
+    }
+
+    // ── Section header — "Warm-up · 4 plans" ───────────────────────────
+    private fun buildSectionHeader(label: String, countBadge: String): View {
+        val ctx = requireContext()
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
             lp.topMargin = dp(18)
-            lp.bottomMargin = dp(4)
+            lp.bottomMargin = dp(2)
             layoutParams = lp
         }
+        row.addView(TextView(ctx).apply {
+            text = "—  $label"
+            textSize = 13f
+            setTypeface(Typeface.SERIF, Typeface.ITALIC)
+            setTextColor(ContextCompat.getColor(ctx, R.color.antique_gold))
+            includeFontPadding = false
+            layoutParams = LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+            )
+        })
+        row.addView(TextView(ctx).apply {
+            text = countBadge
+            textSize = 10f
+            typeface = Typeface.SERIF
+            letterSpacing = 0.16f
+            setTextColor(ContextCompat.getColor(ctx, R.color.antique_gold_dim))
+            setPadding(dp(8), 0, dp(2), 0)
+        })
+        return row
     }
 
     private fun buildEmptyState(): View {
@@ -110,7 +222,7 @@ class PracticePlanListFragment : Fragment() {
         return TextView(ctx).apply {
             text = "No plans yet — tap below to build one."
             textSize = 12f
-            typeface = Typeface.SERIF
+            setTypeface(Typeface.SERIF, Typeface.ITALIC)
             setTextColor(ContextCompat.getColor(ctx, R.color.aged_ivory_dim))
             gravity = Gravity.CENTER
             val lp = LinearLayout.LayoutParams(
@@ -132,8 +244,6 @@ class PracticePlanListFragment : Fragment() {
             isAllCaps = false
             letterSpacing = 0.06f
             cornerRadius = dp(6)
-            // Outline style rather than filled so the "Start Plan" buttons
-            // stay the dominant call-to-action for established plans.
             strokeWidth = dp(1)
             strokeColor = ContextCompat.getColorStateList(ctx, R.color.antique_gold)
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
@@ -163,45 +273,52 @@ class PracticePlanListFragment : Fragment() {
         val card = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             background = ContextCompat.getDrawable(ctx, R.drawable.bg_oak_panel)
-            setPadding(dp(16), dp(14), dp(16), dp(14))
+            setPadding(dp(14), dp(12), dp(14), dp(12))
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
-            lp.topMargin = dp(10)
+            lp.topMargin = dp(8)
             layoutParams = lp
         }
 
-        // Plan name
+        // Optional subtitle (eyebrow above the title).
+        if (!plan.subtitle.isNullOrBlank()) {
+            card.addView(TextView(ctx).apply {
+                text = plan.subtitle
+                textSize = 10f
+                setTypeface(Typeface.SERIF, Typeface.ITALIC)
+                setTextColor(ContextCompat.getColor(ctx, R.color.antique_gold_dim))
+                includeFontPadding = false
+                letterSpacing = 0.06f
+            })
+        }
+
+        // Plan name.
         card.addView(TextView(ctx).apply {
             text = plan.name
-            textSize = 17f
+            textSize = 16f
             setTypeface(Typeface.SERIF, Typeface.BOLD)
             setTextColor(ContextCompat.getColor(ctx, R.color.antique_gold))
             letterSpacing = 0.04f
-        })
-
-        // Duration chip
-        card.addView(TextView(ctx).apply {
-            text = "${plan.totalMinutes} min · ${plan.blocks.size} blocks"
-            textSize = 11f
-            typeface = Typeface.SERIF
-            setTextColor(ContextCompat.getColor(ctx, R.color.aged_ivory_dim))
-            letterSpacing = 0.08f
+            includeFontPadding = false
             val lp = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
             lp.topMargin = dp(2)
             layoutParams = lp
         })
 
-        // Description (may be blank for minimal user plans — hide to avoid empty space)
+        // Meta row — level chip + duration + XP preview.
+        card.addView(buildMetaRow(plan))
+
+        // Description (skip on minimal user plans).
         if (plan.description.isNotBlank()) {
             card.addView(TextView(ctx).apply {
                 text = plan.description
-                textSize = 13f
-                typeface = Typeface.SERIF
+                textSize = 12f
+                setTypeface(Typeface.SERIF, Typeface.ITALIC)
                 setTextColor(ContextCompat.getColor(ctx, R.color.aged_ivory))
                 setLineSpacing(dp(2).toFloat(), 1f)
                 val lp = LinearLayout.LayoutParams(
@@ -213,15 +330,23 @@ class PracticePlanListFragment : Fragment() {
             })
         }
 
-        // Block preview — one line per block showing title · minutes
+        // Block preview — first three blocks only, plus a "+N more" if
+        // truncated.  Keeps cards from dominating the list when a plan
+        // has many blocks.
         if (plan.blocks.isNotEmpty()) {
-            val blockSummary = plan.blocks.joinToString(separator = "\n") { b ->
-                val bpmPart = if (b.bpm > 0) " · ${b.bpm} bpm" else ""
-                "•  ${b.title}  —  ${b.targetMinutes} min$bpmPart"
+            val visibleBlocks = plan.blocks.take(3)
+            val summary = visibleBlocks.joinToString(separator = "\n") { b ->
+                val parts = mutableListOf<String>()
+                if (b.bpm > 0) parts += "${b.bpm} bpm"
+                b.tool?.let { parts += "→ ${it.label}" }
+                val tail = if (parts.isNotEmpty()) "  ·  ${parts.joinToString(" · ")}" else ""
+                "•  ${b.title}  —  ${b.targetMinutes} min$tail"
             }
+            val more = plan.blocks.size - visibleBlocks.size
+            val text = if (more > 0) "$summary\n•  + $more more" else summary
             card.addView(TextView(ctx).apply {
-                text = blockSummary
-                textSize = 12f
+                this.text = text
+                textSize = 11f
                 typeface = Typeface.SERIF
                 setTextColor(ContextCompat.getColor(ctx, R.color.aged_ivory_dim))
                 setLineSpacing(dp(3).toFloat(), 1f)
@@ -234,11 +359,11 @@ class PracticePlanListFragment : Fragment() {
             })
         }
 
-        // Start button
+        // Start button.
         val canStart = plan.blocks.isNotEmpty()
         card.addView(MaterialButton(ctx).apply {
             text = if (canStart) "▶  Start Plan" else "Add blocks before starting"
-            textSize = 14f
+            textSize = 13f
             setTextColor(ContextCompat.getColor(ctx, R.color.oak_deep))
             isAllCaps = false
             letterSpacing = 0.04f
@@ -249,9 +374,9 @@ class PracticePlanListFragment : Fragment() {
             alpha = if (canStart) 1f else 0.5f
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(48)
+                dp(46)
             )
-            lp.topMargin = dp(12)
+            lp.topMargin = dp(10)
             layoutParams = lp
             setOnClickListener {
                 try {
@@ -263,7 +388,6 @@ class PracticePlanListFragment : Fragment() {
             }
         })
 
-        // Secondary actions for user plans only.  Presets are read-only.
         if (isUserPlan) {
             card.addView(buildUserPlanActions(plan))
         }
@@ -271,7 +395,49 @@ class PracticePlanListFragment : Fragment() {
         return card
     }
 
-    /** Edit | Duplicate | Delete row for user-authored plans. */
+    /** Level chip + duration + XP preview, in a compact horizontal row. */
+    private fun buildMetaRow(plan: PracticePlan): View {
+        val ctx = requireContext()
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            lp.topMargin = dp(4)
+            layoutParams = lp
+        }
+        // Level mini-chip.
+        row.addView(TextView(ctx).apply {
+            text = plan.level.label
+            textSize = 10f
+            setTypeface(Typeface.SERIF, Typeface.ITALIC)
+            setTextColor(ContextCompat.getColor(ctx, R.color.aged_ivory))
+            letterSpacing = 0.06f
+            setBackgroundResource(R.drawable.bg_level_chip)
+            setPadding(dp(8), dp(2), dp(8), dp(2))
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            lp.marginEnd = dp(8)
+            layoutParams = lp
+        })
+        // Duration · blocks · XP.
+        row.addView(TextView(ctx).apply {
+            val mins = plan.totalMinutes
+            val blocks = plan.blocks.size
+            val xp = plan.estimatedXp
+            text = "$mins min  ·  $blocks blocks  ·  ≈ $xp XP"
+            textSize = 11f
+            typeface = Typeface.SERIF
+            setTextColor(ContextCompat.getColor(ctx, R.color.aged_ivory_dim))
+            letterSpacing = 0.04f
+        })
+        return row
+    }
+
     private fun buildUserPlanActions(plan: PracticePlan): View {
         val ctx = requireContext()
         val row = LinearLayout(ctx).apply {

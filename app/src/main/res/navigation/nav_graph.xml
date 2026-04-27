@@ -226,7 +226,45 @@
         android:id="@+id/bowAnalyticsFragment"
         android:name="com.cellomusic.app.ui.bow.BowAnalyticsFragment"
         android:label="Bow Coach"
-        tools:layout="@layout/fragment_bow_analytics" />
+        tools:layout="@layout/fragment_bow_analytics">
+
+        <action
+            android:id="@+id/action_bow_coach_to_drill"
+            app:destination="@id/bowDrillFragment" />
+
+    </fragment>
+
+    <!-- Bow Coach drill mode + summary, mirroring the Intonation Review
+         3-screen flow: live trainer → save → summary.  Both screens
+         live under the same Bow Coach branch so the back stack reads
+         naturally for the user. -->
+    <fragment
+        android:id="@+id/bowDrillFragment"
+        android:name="com.cellomusic.app.ui.bow.BowDrillFragment"
+        android:label="Long-Tone Drill"
+        tools:layout="@layout/fragment_bow_drill">
+
+        <action
+            android:id="@+id/action_bow_drill_to_summary"
+            app:destination="@id/bowDrillSummaryFragment"
+            app:popUpTo="@id/bowAnalyticsFragment"
+            app:launchSingleTop="true" />
+
+    </fragment>
+
+    <fragment
+        android:id="@+id/bowDrillSummaryFragment"
+        android:name="com.cellomusic.app.ui.bow.BowDrillSummaryFragment"
+        android:label="Drill Summary"
+        tools:layout="@layout/fragment_bow_drill_summary">
+
+        <argument
+            android:name="sessionId"
+            app:argType="string"
+            app:nullable="true"
+            android:defaultValue="@null" />
+
+    </fragment>
 
     <fragment
         android:id="@+id/vibratoFragment"

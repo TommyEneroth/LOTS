@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Journal — quill pen across an open ledger.  Captures the
+     "writing in your practice book" idea. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24"
+    android:tint="@color/antique_gold">
+
+    <!-- Ledger -->
+    <path android:fillColor="@android:color/transparent"
+          android:strokeColor="#FFFFFFFF" android:strokeWidth="1.4"
+          android:strokeLineJoin="round"
+          android:pathData="M3,18 L11,17 L11,22 L3,22 Z M21,18 L13,17 L13,22 L21,22 Z" />
+    <!-- Quill -->
+    <path android:fillColor="@android:color/transparent"
+          android:strokeColor="#FFFFFFFF" android:strokeWidth="1.4"
+          android:strokeLineCap="round"
+          android:pathData="M5,15 L17,3" />
+    <!-- Feather barbs -->
+    <path android:fillColor="@android:color/transparent"
+          android:strokeColor="#FFFFFFFF" android:strokeWidth="1"
+          android:strokeLineCap="round"
+          android:pathData="M14,5 L17,3 L19,5 M12,7 L15,5 L17,7 M10,9 L13,7 L15,9" />
+</vector>
